@@ -1221,7 +1221,7 @@ fn properties_ui(
             }
         }
     });
-    if !is_dir {
+    if !is_dir && fsu::is_executable_candidate(&props.paths[0]) {
         ui.add_space(4.0);
         let mut changed = false;
         if ui

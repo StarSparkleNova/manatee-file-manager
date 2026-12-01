@@ -481,6 +481,49 @@ pub fn path_title(path: &Path) -> String {
         })
 }
 
+/// Extensions that can hold a runnable program or script.
+const EXECUTABLE_EXTENSIONS: &[&str] = &[
+    "sh", "bash", "zsh", "fish", "ksh", "csh", "tcsh", "dash", "ash",
+    "py", "pyw", "pyi", "pl", "pm", "pod", "rb", "ru", "js", "mjs", "cjs",
+    "lua", "php", "php3", "php4", "php5", "phps", "tcl", "exp", "itcl",
+    "awk", "sed", "run", "bin", "out", "appimage", "app", "elf", "exe",
+    "com", "scr", "jar", "war", "groovy", "gradle", "swift", "dart",
+    "ps1", "psm1", "bat", "cmd",
+];
+
+/// Whether a file is the kind of thing that can be marked executable.
+///
+/// True for native binaries (ELF), scripts with a `#!` line, and files whose
+/// extension is a known runnable format. Also true when the execute bit is
+/// already set, so it can be cleared again.
+pub fn is_executable_candidate(path: &Path) -> bool {
+    if let Ok(meta) = fs::metadata(path) {
+        if meta.permissions().mode() & 0o111 != 0 {
+            return true;
+        }
+    }
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        let ext = ext.to_ascii_lowercase();
+        if EXECUTABLE_EXTENSIONS.contains(&ext.as_str()) {
+            return true;
+        }
+    }
+    // Sniff the first bytes: ELF magic or a shebang.
+    if let Ok(mut file) = fs::File::open(path) {
+        use std::io::Read;
+        let mut buf = [0u8; 4];
+        if let Ok(n) = file.read(&mut buf) {
+            if n >= 4 && &buf == b"\x7fELF" {
+                return true;
+            }
+            if n >= 2 && &buf[..2] == b"#!" {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 pub fn is_archive(path: &Path) -> bool {
     let name = path
         .file_name()
@@ -818,6 +861,36 @@ mod tests {
         assert_eq!(unique_path(&dir, "report.txt"), dir.join("report (1).txt"));
         std::fs::write(dir.join("report (1).txt"), b"x").unwrap();
         assert_eq!(unique_path(&dir, "report.txt"), dir.join("report (2).txt"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn executable_candidates_are_detected() {
+        let dir = std::env::temp_dir().join(format!(
+            "manatee-test-exec-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let script = dir.join("run.sh");
+        std::fs::write(&script, b"#!/bin/sh\necho hi\n").unwrap();
+        assert!(is_executable_candidate(&script));
+
+        let binary = dir.join("prog.bin");
+        std::fs::write(&binary, b"\x7fELF\x02\x01\x01").unwrap();
+        assert!(is_executable_candidate(&binary));
+
+        let text = dir.join("notes.txt");
+        std::fs::write(&text, b"hello").unwrap();
+        assert!(!is_executable_candidate(&text));
+
+        let image = dir.join("pic.png");
+        std::fs::write(&image, b"\x89PNG").unwrap();
+        assert!(!is_executable_candidate(&image));
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 
