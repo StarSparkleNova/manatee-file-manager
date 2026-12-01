@@ -201,11 +201,6 @@ pub fn render_tab_bar(&mut self, ctx: &Context) {
                             actions.push(Action::ShowAbout);
                             ui.close_menu();
                         }
-                        ui.separator();
-                        if ui.button("Quit").clicked() {
-                            actions.push(Action::Quit);
-                            ui.close_menu();
-                        }
                     });
                     ui.add_space(2.0);
                     if widgets::icon_button(
@@ -560,7 +555,7 @@ pub fn render_search_row(&mut self, ctx: &Context) {
                 );
                 let edit_rect = Rect::from_min_max(
                     Pos2::new(rect.left() + 28.0, rect.top() + 3.0),
-                    Pos2::new(rect.right() - 56.0, rect.bottom() - 3.0),
+                    Pos2::new(rect.right() - 30.0, rect.bottom() - 3.0),
                 );
                 let response = ui
                     .scope_builder(
@@ -603,7 +598,7 @@ pub fn render_search_row(&mut self, ctx: &Context) {
                     close = true;
                 }
                 let clear_rect = Rect::from_center_size(
-                    Pos2::new(rect.right() - 42.0, rect.center().y),
+                    Pos2::new(rect.right() - 16.0, rect.center().y),
                     Vec2::splat(18.0),
                 );
                 let clear =
@@ -625,25 +620,6 @@ pub fn render_search_row(&mut self, ctx: &Context) {
                     actions.push(Action::ClearSearch(pane_id));
                 }
 
-                // Hide the search row again.
-                let close_rect = Rect::from_center_size(
-                    Pos2::new(rect.right() - 16.0, rect.center().y),
-                    Vec2::splat(18.0),
-                );
-                let hide =
-                    ui.interact(close_rect, ui.id().with("hide-search-row"), Sense::click());
-                if hide.hovered() {
-                    ui.painter()
-                        .rect_filled(close_rect, Rounding::same(6.0), theme.selection_strong);
-                }
-                let x = close_rect.shrink(6.0);
-                ui.painter()
-                    .line_segment([x.left_top(), x.right_bottom()], stroke);
-                ui.painter()
-                    .line_segment([x.right_top(), x.left_bottom()], stroke);
-                if hide.clicked() {
-                    close = true;
-                }
             });
         });
 
