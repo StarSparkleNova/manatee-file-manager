@@ -100,7 +100,7 @@ unpack it and run `./manatee`, or copy the bundled icons and
 
 ## Packages
 
-Packaging recipes for the AUR, Flatpak/Flathub, Snap and AppStream live in
+Packaging recipes for the AUR and Snap live in
 [`packaging/`](packaging/README.md).
 
 ## Documentation
