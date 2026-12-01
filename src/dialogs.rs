@@ -1221,6 +1221,37 @@ fn properties_ui(
             }
         }
     });
+    if !is_dir {
+        ui.add_space(4.0);
+        let mut changed = false;
+        if ui
+            .checkbox(&mut props.executable, "Executable (allow running as a program)")
+            .changed()
+        {
+            changed = true;
+        }
+        if changed {
+            let new_mode = if props.executable {
+                props.mode | 0o111
+            } else {
+                props.mode & !0o111
+            };
+            let mut errors = Vec::new();
+            for path in &props.paths {
+                if let Err(err) = fsu::chmod(path, new_mode) {
+                    errors.push(format!("{}: {err}", path.display()));
+                }
+            }
+            if errors.is_empty() {
+                props.mode = new_mode;
+                props.mode_text = format!("{:04o}", new_mode & 0o7777);
+                props.mode_changed = false;
+                props.error = None;
+            } else {
+                props.error = Some(errors.join("\n"));
+            }
+        }
+    }
     if let Some(error) = &props.error {
         ui.label(RichText::new(error.as_str()).size(11.0).color(theme.red));
     }
