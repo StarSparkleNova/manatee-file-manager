@@ -180,6 +180,8 @@ fn render_pane(
         ui_state.drop_targets.push(DropTarget {
             rect: pane.content_rect,
             path: pane.path.clone(),
+            kind: crate::app::DropKind::Pane,
+            tab: None,
         });
     }
 
@@ -581,6 +583,8 @@ fn draw_details(
                 ui_state.drop_targets.push(DropTarget {
                     rect: row_rect,
                     path: entry.path.clone(),
+                    kind: crate::app::DropKind::Pane,
+                    tab: None,
                 });
                 if response.hovered() {
                     ui.painter().rect_filled(
@@ -816,6 +820,8 @@ fn draw_icons(
                     ui_state.drop_targets.push(DropTarget {
                         rect: cell,
                         path: entry.path.clone(),
+                        kind: crate::app::DropKind::Pane,
+                        tab: None,
                     });
                     if response.hovered() {
                         ui.painter().rect_filled(
@@ -1266,6 +1272,13 @@ pub fn resolve_drag(app: &mut ManateeApp, ctx: &Context) {
         app.ui.drag = None;
         return;
     };
+    // Dropping on a tab activates it and targets its active folder.
+    if let Some(tab_id) = target.tab {
+        if let Some(index) = app.tabs.iter().position(|tab| tab.id == tab_id) {
+            app.active_tab = index;
+            app.session_dirty = true;
+        }
+    }
     let dest = target.path.clone();
     let mut sources = drag.paths.clone();
     sources.retain(|path| path.exists());

@@ -23,11 +23,18 @@ pub fn render_tab_bar(&mut self, ctx: &Context) {
     let theme = self.theme.clone();
     let mut actions: Vec<Action> = Vec::new();
     let active = self.active_tab;
-    let tabs: Vec<(u64, String, bool)> = self
+    let tabs: Vec<(u64, String, bool, PathBuf)> = self
         .tabs
         .iter()
         .enumerate()
-        .map(|(index, tab)| (tab.id, tab.title(), index == active))
+        .map(|(index, tab)| {
+            let path = tab
+                .panes
+                .first()
+                .map(|pane| pane.path.clone())
+                .unwrap_or_else(|| PathBuf::from("/"));
+            (tab.id, tab.title(), index == active, path)
+        })
         .collect();
     let current = self
         .active_pane()
@@ -36,12 +43,14 @@ pub fn render_tab_bar(&mut self, ctx: &Context) {
     let mut show_hidden = self.config.show_hidden;
     let mut show_sidebar = self.config.show_sidebar;
     let mut show_info = self.config.show_info;
+    let dragging = self.ui.drag.is_some();
     let pane_view = self.active_pane().map(|pane| pane.view);
     let split = self
         .active_tab()
         .map(|tab| tab.panes.len() > 1)
         .unwrap_or(false);
     let icons = &mut self.icons;
+    let mut self_drop_targets: Vec<crate::app::DropTarget> = Vec::new();
 
     TopBottomPanel::top("manatee-tabs")
         .exact_height(38.0)
@@ -57,6 +66,7 @@ pub fn render_tab_bar(&mut self, ctx: &Context) {
         )
         .show(ctx, |ui| {
             let strip = ui.max_rect();
+            let _ = &mut self_drop_targets;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 let mut close_request: Option<u64> = None;
@@ -71,9 +81,24 @@ pub fn render_tab_bar(&mut self, ctx: &Context) {
                     .max_height(30.0)
                     .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
-                for (index, (id, title, is_active)) in tabs.iter().enumerate() {
+                for (index, (id, title, is_active, tab_path)) in tabs.iter().enumerate() {
                     let (response, close) =
                         tab_item(ui, &theme, *id, title, *is_active);
+                    if dragging {
+                        if response.hovered() {
+                            ui.painter().rect_stroke(
+                                response.rect,
+                                Rounding::same(9.0),
+                                Stroke::new(2.0, theme.accent),
+                            );
+                        }
+                        self_drop_targets.push(crate::app::DropTarget {
+                            rect: response.rect,
+                            path: tab_path.clone(),
+                            kind: crate::app::DropKind::Tab,
+                            tab: Some(*id),
+                        });
+                    }
                     if close.clicked() {
                         close_request = Some(*id);
                     } else if response.clicked() {
@@ -215,6 +240,7 @@ pub fn render_tab_bar(&mut self, ctx: &Context) {
             );
         });
 
+    self.ui.drop_targets.extend(self_drop_targets);
     self.pending.extend(actions);
 }
 } // impl ManateeApp
@@ -304,6 +330,8 @@ pub fn render_toolbar(&mut self, ctx: &Context) {
     let mut actions: Vec<Action> = Vec::new();
     let mut path_edit = self.ui.path_edit.take();
     let icons = &mut self.icons;
+    let dragging = self.ui.drag.is_some();
+    let mut crumb_drops: Vec<crate::app::DropTarget> = Vec::new();
 
     TopBottomPanel::top("manatee-toolbar")
         .exact_height(46.0)
@@ -470,6 +498,21 @@ pub fn render_toolbar(&mut self, ctx: &Context) {
                                 .frame(false)
                                 .fill(Color32::TRANSPARENT);
                                 let response = ui.add(button);
+                                if dragging {
+                                    if response.hovered() {
+                                        ui.painter().rect_stroke(
+                                            response.rect,
+                                            Rounding::same(6.0),
+                                            Stroke::new(2.0, theme.accent),
+                                        );
+                                    }
+                                    crumb_drops.push(crate::app::DropTarget {
+                                        rect: response.rect,
+                                        path: target.clone(),
+                                        kind: crate::app::DropKind::Crumb,
+                                        tab: None,
+                                    });
+                                }
                                 if response.clicked() {
                                     actions.push(Action::Navigate {
                                         pane: pane_id,
@@ -486,6 +529,7 @@ pub fn render_toolbar(&mut self, ctx: &Context) {
         });
 
     self.ui.path_edit = path_edit;
+    self.ui.drop_targets.extend(crumb_drops);
     self.pending.extend(actions);
 }
 } // impl ManateeApp
@@ -900,6 +944,7 @@ pub fn render_sidebar(&mut self, ctx: &Context) {
                                 selected,
                                 None,
                             );
+                            register_sidebar_drop(&response, path, &dragging, ui, &mut drops);
                             if response.clicked() {
                                 actions.push(Action::Navigate {
                                     pane: pane_id,
@@ -1023,6 +1068,8 @@ fn register_sidebar_drop(
         drops.push(crate::app::DropTarget {
             rect: response.rect,
             path: path.to_path_buf(),
+            kind: crate::app::DropKind::Sidebar,
+            tab: None,
         });
     }
 }

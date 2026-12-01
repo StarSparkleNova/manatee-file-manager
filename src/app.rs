@@ -440,10 +440,22 @@ pub struct DragState {
     pub pos: Pos2,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropKind {
+    Pane,
+    Sidebar,
+    Tab,
+    Crumb,
+}
+
 #[derive(Clone)]
 pub struct DropTarget {
     pub rect: Rect,
     pub path: PathBuf,
+    #[allow(dead_code)]
+    pub kind: DropKind,
+    /// Set when dropping onto a tab: the tab to activate after the drop.
+    pub tab: Option<u64>,
 }
 
 pub struct RubberBand {
