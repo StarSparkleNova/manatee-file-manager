@@ -1,6 +1,13 @@
 # Manatee File Manager
 
 [![CI](https://github.com/StarSparkleNova/manatee-file-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/StarSparkleNova/manatee-file-manager/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/rust-stable-orange.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![Platform](https://img.shields.io/badge/platform-Linux-blue.svg?logo=linux&logoColor=white)](https://www.kernel.org/)
+[![Last commit](https://img.shields.io/github/last-commit/StarSparkleNova/manatee-file-manager.svg)](https://github.com/StarSparkleNova/manatee-file-manager/commits/master)
+[![Issues](https://img.shields.io/github/issues/StarSparkleNova/manatee-file-manager.svg)](https://github.com/StarSparkleNova/manatee-file-manager/issues)
+[![Stars](https://img.shields.io/github/stars/StarSparkleNova/manatee-file-manager.svg?style=flat&label=Stars)](https://github.com/StarSparkleNova/manatee-file-manager/stargazers)
+[![Repo size](https://img.shields.io/github/repo-size/StarSparkleNova/manatee-file-manager.svg)](https://github.com/StarSparkleNova/manatee-file-manager)
 
 A fast, native-feeling file manager for the Linux desktop, written in Rust with
 [egui/eframe](https://github.com/emilk/egui). Every line of code in this project
