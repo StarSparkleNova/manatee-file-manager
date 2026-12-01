@@ -8,6 +8,8 @@
 [![Issues](https://img.shields.io/github/issues/StarSparkleNova/manatee-file-manager.svg)](https://github.com/StarSparkleNova/manatee-file-manager/issues)
 [![Stars](https://img.shields.io/github/stars/StarSparkleNova/manatee-file-manager.svg?style=flat&label=Stars)](https://github.com/StarSparkleNova/manatee-file-manager/stargazers)
 [![Repo size](https://img.shields.io/github/repo-size/StarSparkleNova/manatee-file-manager.svg)](https://github.com/StarSparkleNova/manatee-file-manager)
+[![Latest release](https://img.shields.io/github/v/release/StarSparkleNova/manatee-file-manager.svg)](https://github.com/StarSparkleNova/manatee-file-manager/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/StarSparkleNova/manatee-file-manager/total.svg)](https://github.com/StarSparkleNova/manatee-file-manager/releases)
 
 A fast, native-feeling file manager for the Linux desktop, written in Rust with
 [egui/eframe](https://github.com/emilk/egui). Every line of code in this project
@@ -75,6 +77,13 @@ was written from scratch.
   toolbar and a card-style sidebar give Manatee its own look, while the window
   and icon theme still follow the desktop colour scheme. Dark and light themes
   and a full keyboard shortcut set (F1).
+
+## Downloads
+
+Prebuilt Linux binaries (x86_64 and aarch64) and a source archive are
+attached to every [release](https://github.com/StarSparkleNova/manatee-file-manager/releases).
+Unpack the archive and run `manatee`, or copy the bundled icons and
+`manatee.desktop` into `~/.local/share` as described in `install.sh`.
 
 ## Building
 
