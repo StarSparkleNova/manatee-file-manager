@@ -40,6 +40,7 @@ pub struct TrashItem {
 }
 
 impl TrashItem {
+    /// Display name of the trashed item.
     pub fn name(&self) -> String {
         self.original
             .file_name()
@@ -47,6 +48,7 @@ impl TrashItem {
             .unwrap_or_else(|| "?".to_string())
     }
 
+    /// Metadata embedded in the directory entry.
     pub fn meta(&self) -> TrashMeta {
         TrashMeta {
             original: self.original.clone(),
@@ -57,6 +59,7 @@ impl TrashItem {
     }
 }
 
+/// Root of the home Trash (`~/.local/share/Trash`).
 pub fn root() -> PathBuf {
     if let Some(dir) = std::env::var_os("MANATEE_TRASH_DIR") {
         return PathBuf::from(dir);
@@ -66,14 +69,17 @@ pub fn root() -> PathBuf {
         .join("Trash")
 }
 
+/// Directory holding the trashed files.
 pub fn files_dir() -> PathBuf {
     root().join("files")
 }
 
+/// Directory holding the `.trashinfo` metadata.
 pub fn info_dir() -> PathBuf {
     root().join("info")
 }
 
+/// Create the Trash directories if needed.
 pub fn ensure_dirs() -> io::Result<()> {
     for dir in [root(), files_dir(), info_dir()] {
         fs::create_dir_all(&dir)?;
@@ -82,6 +88,7 @@ pub fn ensure_dirs() -> io::Result<()> {
     Ok(())
 }
 
+/// List trashed items whose stored file still exists, newest first.
 pub fn list() -> Vec<TrashItem> {
     let mut items = Vec::new();
     let Ok(rd) = fs::read_dir(info_dir()) else {
@@ -132,6 +139,7 @@ pub fn list() -> Vec<TrashItem> {
     items
 }
 
+/// The Trash as directory entries (for the virtual `trash://` view).
 pub fn list_entries() -> Vec<Entry> {
     let mut entries = Vec::new();
     for item in list() {
@@ -146,6 +154,7 @@ pub fn list_entries() -> Vec<Entry> {
     entries
 }
 
+/// Number of listed Trash items (matches what the UI shows).
 pub fn count() -> usize {
     // Only count entries whose stored file still exists, so the badge matches
     // what list() actually shows.
@@ -163,6 +172,7 @@ pub fn count() -> usize {
         .unwrap_or(0)
 }
 
+/// Move a path into the Trash, writing its `.trashinfo` record.
 pub fn move_to_trash(path: &Path) -> io::Result<TrashItem> {
     let path = if path.is_absolute() {
         path.to_path_buf()
@@ -219,6 +229,7 @@ pub fn move_to_trash(path: &Path) -> io::Result<TrashItem> {
     })
 }
 
+/// Pick a non-colliding name inside the Trash files directory.
 fn unique_trash_path(name: &str) -> PathBuf {
     let first = files_dir().join(name);
     if !fsu::path_exists(&first) {
@@ -233,6 +244,7 @@ fn unique_trash_path(name: &str) -> PathBuf {
     files_dir().join(format!("{name}.{}", std::process::id()))
 }
 
+/// Restore an item to its recorded original path.
 pub fn restore(item: &TrashItem) -> io::Result<PathBuf> {
     // A .trashinfo file is just text; validate the recorded path before using
     // it so a tampered entry cannot redirect a restore somewhere unexpected.
@@ -266,12 +278,15 @@ pub fn restore(item: &TrashItem) -> io::Result<PathBuf> {
     Ok(dest)
 }
 
+/// Delete a trashed file and its metadata for good.
 pub fn delete_permanently(item: &TrashItem) -> io::Result<()> {
     fsu::remove_path(&item.stored)?;
     let _ = fs::remove_file(&item.info);
     Ok(())
 }
 
+#[allow(dead_code)]
+/// Delete every item in the Trash.
 #[allow(dead_code)]
 pub fn empty() -> io::Result<()> {
     let mut first_error = None;
@@ -291,6 +306,7 @@ pub fn empty() -> io::Result<()> {
     }
 }
 
+/// Copy then remove, for moves across filesystems.
 fn move_across(src: &Path, dst: &Path) -> io::Result<()> {
     let meta = fs::symlink_metadata(src)?;
     if meta.file_type().is_symlink() {

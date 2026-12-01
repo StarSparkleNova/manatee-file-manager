@@ -10,6 +10,8 @@ use crate::theme::Theme;
 
 #[derive(Clone, Copy, Debug)]
 #[allow(dead_code)]
+/// Simple vector icons painted when no theme icon is available.
+#[allow(dead_code)]
 pub enum FallbackIcon {
     Folder,
     File,
@@ -46,6 +48,7 @@ pub enum FallbackIcon {
     SortDesc,
 }
 
+/// A square icon button that paints a themed icon (or a fallback).
 pub fn icon_button(
     ui: &mut Ui,
     icons: &mut IconCache,
@@ -108,6 +111,8 @@ pub fn icon_button(
 }
 
 #[allow(dead_code)]
+/// A text button with an optional leading icon.
+#[allow(dead_code)]
 pub fn text_icon_button(
     ui: &mut Ui,
     theme: &Theme,
@@ -160,6 +165,7 @@ pub fn text_icon_button(
     response
 }
 
+/// Paint one of the built-in [`FallbackIcon`]s into `rect`.
 pub fn paint_fallback(painter: &egui::Painter, rect: Rect, kind: FallbackIcon, color: Color32) {
     let r = rect.shrink(rect.width() * 0.12);
     let stroke = Stroke::new((rect.width() * 0.07).max(1.2), color);
@@ -446,6 +452,7 @@ pub fn paint_fallback(painter: &egui::Painter, rect: Rect, kind: FallbackIcon, c
     }
 }
 
+/// A small uppercase section heading.
 pub fn section_label(ui: &mut Ui, text: &str, color: Color32) {
     ui.add_space(4.0);
     ui.label(
@@ -466,6 +473,10 @@ fn elide_cache() -> &'static std::sync::Mutex<std::collections::HashMap<ElideKey
     CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
 }
 
+/// Shorten `text` with an ellipsis so it fits `max_width`.
+///
+/// Results are cached (keyed by text, font size and width) because this is
+/// called for every visible row each frame.
 pub fn elide(ui: &Ui, text: &str, font: &FontId, max_width: f32) -> String {
     if max_width <= 0.0 {
         return String::new();
@@ -514,6 +525,7 @@ pub fn elide(ui: &Ui, text: &str, font: &FontId, max_width: f32) -> String {
     out
 }
 
+/// Paint `text` elided to `rect` and return the string actually drawn.
 pub fn paint_elided(
     painter: &egui::Painter,
     rect: Rect,
@@ -567,6 +579,8 @@ pub fn paint_elided(
 }
 
 #[allow(dead_code)]
+/// Paint centred, wrapped text clipped to `max_lines`.
+#[allow(dead_code)]
 pub fn paint_wrapped_centered(
     painter: &egui::Painter,
     rect: Rect,
@@ -585,6 +599,7 @@ pub fn paint_wrapped_centered(
     painter.with_clip_rect(clip).galley(pos, galley, color);
 }
 
+/// Draw a small triangle indicating the sort direction.
 pub fn draw_sort_arrow(painter: &egui::Painter, center: Pos2, ascending: bool, color: Color32) {
     let size = 3.5;
     let points = if ascending {
@@ -610,6 +625,8 @@ pub fn rounded_fill(painter: &egui::Painter, rect: Rect, color: Color32, radius:
 
 /// Vertical rule for horizontal layouts (toolbars, headers).
 #[allow(dead_code)]
+/// Vertical rule for horizontal layouts (toolbars, headers).
+#[allow(dead_code)]
 pub fn separator_v(ui: &mut Ui, color: Color32, height: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(1.0, height), Sense::hover());
     ui.painter().line_segment(
@@ -618,6 +635,7 @@ pub fn separator_v(ui: &mut Ui, color: Color32, height: f32) {
     );
 }
 
+/// Horizontal rule spanning the available width.
 pub fn separator(ui: &mut Ui, color: Color32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
     ui.painter().line_segment(

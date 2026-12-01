@@ -17,6 +17,7 @@ use crate::trash::TrashItem;
 use crate::widgets::{self, FallbackIcon};
 
 impl ManateeApp {
+    /// Render the central area: one or two panes with a draggable divider.
     pub fn render_central(&mut self, ctx: &Context) {
         let theme = self.theme.clone();
         egui::CentralPanel::default()
@@ -81,6 +82,7 @@ impl ManateeApp {
             });
     }
 
+    /// Render a single pane (chrome + icon/details view + drop targets).
     fn render_pane(
         &mut self,
         ui: &mut Ui,
@@ -226,6 +228,11 @@ impl ManateeApp {
     }
 } // impl ManateeApp
 
+// ---------------------------------------------------------------------------
+// Trash and search bars
+// ---------------------------------------------------------------------------
+
+/// Toolbar shown above the virtual Trash view (restore/delete/empty).
 fn draw_trash_bar(ui: &mut Ui, pane: &mut Pane, theme: &Theme, pending: &mut Vec<Action>) {
     let width = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 36.0), Sense::hover());
@@ -278,6 +285,7 @@ fn draw_trash_bar(ui: &mut Ui, pane: &mut Pane, theme: &Theme, pending: &mut Vec
     });
 }
 
+/// Progress/status bar shown while a recursive search runs.
 fn draw_search_bar(ui: &mut Ui, pane: &mut Pane, theme: &Theme, pending: &mut Vec<Action>) {
     let Some(search) = &pane.search else { return };
     let width = ui.available_width();
@@ -330,6 +338,11 @@ fn draw_search_bar(ui: &mut Ui, pane: &mut Pane, theme: &Theme, pending: &mut Ve
     });
 }
 
+// ---------------------------------------------------------------------------
+// File views
+// ---------------------------------------------------------------------------
+
+/// Details (table) view with a sortable header and virtualised rows.
 fn draw_details(
     ui: &mut Ui,
     pane: &mut Pane,
@@ -628,6 +641,7 @@ fn draw_details(
     let _ = output;
 }
 
+/// Icon grid view with virtualised rows and rubber-band selection.
 fn draw_icons(
     ui: &mut Ui,
     pane: &mut Pane,
@@ -853,6 +867,11 @@ fn draw_icons(
     pane.scroll_offset = output.state.offset.y;
 }
 
+// ---------------------------------------------------------------------------
+// Selection and dragging
+// ---------------------------------------------------------------------------
+
+/// Apply a click (with Ctrl/Shift modifiers) to the selection.
 fn handle_click(ui: &Ui, pane: &mut Pane, entry: &fsu::Entry, visible: &[usize]) {
     let modifiers = ui.input(|i| i.modifiers);
     if modifiers.shift {
@@ -869,6 +888,7 @@ fn handle_click(ui: &Ui, pane: &mut Pane, entry: &fsu::Entry, visible: &[usize])
     pane.last_click = Some((entry.path.clone(), std::time::Instant::now()));
 }
 
+/// Begin an internal drag from an entry.
 fn start_drag(ui: &Ui, pane: &mut Pane, entry: &fsu::Entry, ui_state: &mut UiState) {
     if !pane.selected.contains(&entry.path) {
         pane.select_only(entry.path.clone());
@@ -886,6 +906,7 @@ fn start_drag(ui: &Ui, pane: &mut Pane, entry: &fsu::Entry, ui_state: &mut UiSta
     ui_state.hover_fired = false;
 }
 
+/// Update the rubber-band rectangle and selection.
 fn update_rubber(ui: &Ui, pane: &mut Pane, ui_state: &mut UiState, theme: &Theme) {
     let pointer = ui.input(|i| i.pointer.interact_pos());
     let pressed = ui.input(|i| i.pointer.primary_pressed());
@@ -940,6 +961,7 @@ fn update_rubber(ui: &Ui, pane: &mut Pane, ui_state: &mut UiState, theme: &Theme
     }
 }
 
+/// Draw an entry's icon (themed, thumbnail or fallback).
 fn draw_entry_icon(
     ui: &mut Ui,
     icons: &mut IconCache,
@@ -974,6 +996,7 @@ fn draw_entry_icon(
     }
 }
 
+/// Draw the small symlink badge over an icon.
 fn draw_link_badge(ui: &Ui, icon_rect: Rect, theme: &Theme) {
     let badge = Rect::from_center_size(
         Pos2::new(icon_rect.right() - 3.0, icon_rect.bottom() - 3.0),
@@ -1006,6 +1029,11 @@ fn draw_empty(ui: &mut Ui, base: Rect, theme: &Theme, text: &str) {
     );
 }
 
+// ---------------------------------------------------------------------------
+// Context menus
+// ---------------------------------------------------------------------------
+
+/// Context menu for the empty area of a pane.
 fn empty_context_menu(
     _ui: &mut Ui,
     response: &egui::Response,
@@ -1066,6 +1094,7 @@ fn empty_context_menu(
     });
 }
 
+/// Context menu for one or more selected entries.
 fn entry_context_menu(
     ui: &mut Ui,
     theme: &Theme,
@@ -1227,6 +1256,11 @@ fn trash_item(entry: &fsu::Entry) -> Option<TrashItem> {
 // Drag & drop resolution (called from the overlay pass)
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Drag and drop
+// ---------------------------------------------------------------------------
+
+/// Resolve an in-flight drag: hover-to-preview, then drop.
 pub fn resolve_drag(app: &mut ManateeApp, ctx: &Context) {
     let Some(drag) = app.ui.drag.clone() else {
         return;
@@ -1236,8 +1270,9 @@ pub fn resolve_drag(app: &mut ManateeApp, ctx: &Context) {
             state.pos = pos;
         }
     }
-    // Hover-to-preview: dwelling over a tab or folder navigates there so the
-    // user can drop deeper into the tree.
+    // Hover-to-preview ("spring-loaded" folders): dwelling over a tab or
+    // folder navigates there so the user can drop deeper into the tree.
+    // The timer resets whenever the pointer moves to a different target.
     if let Some(pos) = ctx.input(|i| i.pointer.interact_pos()) {
         let hovered = app
             .ui
@@ -1293,6 +1328,7 @@ pub fn resolve_drag(app: &mut ManateeApp, ctx: &Context) {
         }
     }
 
+    // Nothing to drop yet: keep tracking the pointer for the hover preview.
     let released = ctx.input(|i| i.pointer.any_released());
     if !released {
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -1325,6 +1361,7 @@ pub fn resolve_drag(app: &mut ManateeApp, ctx: &Context) {
         return;
     };
     // Dropping on a tab activates it and targets its active folder.
+    // Ctrl/Cmd toggles copy vs move (handled below).
     if let Some(tab_id) = target.tab {
         if let Some(index) = app.tabs.iter().position(|tab| tab.id == tab_id) {
             app.active_tab = index;
@@ -1374,6 +1411,7 @@ pub fn resolve_drag(app: &mut ManateeApp, ctx: &Context) {
     app.ui.drag = None;
 }
 
+/// Draw the floating drag ghost under the pointer.
 pub fn paint_drag_ghost(app: &ManateeApp, ctx: &Context) {
     let Some(drag) = &app.ui.drag else { return };
     let theme = &app.theme;

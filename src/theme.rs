@@ -5,6 +5,11 @@ use eframe::egui::{
     TextStyle, Vec2,
 };
 
+// ---------------------------------------------------------------------------
+// Palette
+// ---------------------------------------------------------------------------
+
+/// The full colour palette plus derived egui styling.
 #[derive(Clone, Debug)]
 pub struct Theme {
     pub dark: bool,
@@ -38,7 +43,11 @@ pub struct Theme {
     pub on_accent: Color32,
 }
 
-/// A colour read from the desktop's colour scheme.
+// ---------------------------------------------------------------------------
+// System colour scheme
+// ---------------------------------------------------------------------------
+
+/// Colours read from the desktop's active colour scheme.
 #[derive(Clone, Copy, Debug)]
 pub struct SystemColors {
     pub window_bg: Color32,
@@ -51,6 +60,7 @@ pub struct SystemColors {
 }
 
 /// Parse a `R,G,B` triple as used in `kdeglobals`.
+/// Parse a `R,G,B` triple as used in `kdeglobals`.
 fn parse_rgb(value: &str) -> Option<Color32> {
     let mut parts = value.split(',').map(|p| p.trim().parse::<u8>());
     let r = parts.next()?.ok()?;
@@ -59,6 +69,7 @@ fn parse_rgb(value: &str) -> Option<Color32> {
     Some(Color32::from_rgb(r, g, b))
 }
 
+/// Relative luminance (WCAG formula) used for contrast checks.
 fn luminance(c: Color32) -> f64 {
     let linear = |v: u8| {
         let v = v as f64 / 255.0;
@@ -71,6 +82,7 @@ fn luminance(c: Color32) -> f64 {
     0.2126 * linear(c.r()) + 0.7152 * linear(c.g()) + 0.0722 * linear(c.b())
 }
 
+/// Contrast ratio between two colours (1.0–21.0).
 fn contrast(a: Color32, b: Color32) -> f64 {
     let (la, lb) = (luminance(a), luminance(b));
     let (hi, lo) = if la > lb { (la, lb) } else { (lb, la) };
@@ -81,6 +93,10 @@ fn contrast(a: Color32, b: Color32) -> f64 {
 ///
 /// KDE writes the colours to `kdeglobals`; other desktops are checked through
 /// `~/.config` fallbacks. Anything unreadable simply yields `None` and the
+/// built-in palette is used instead.
+/// Read the desktop's active colour scheme, if one can be found.
+///
+/// KDE writes it to `kdeglobals`; anything unreadable yields `None` and the
 /// built-in palette is used instead.
 pub fn system_colors() -> Option<SystemColors> {
     let mut candidates = Vec::new();
@@ -151,6 +167,7 @@ pub fn system_colors() -> Option<SystemColors> {
     None
 }
 
+/// Linear blend between two colours (`t = 0` → `a`, `t = 1` → `b`).
 fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     let blend = |x: u8, y: u8| (x as f32 * (1.0 - t) + y as f32 * t).round() as u8;
     Color32::from_rgb(
@@ -159,6 +176,10 @@ fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
         blend(a.b(), b.b()),
     )
 }
+
+// ---------------------------------------------------------------------------
+// Theme construction and application
+// ---------------------------------------------------------------------------
 
 impl Theme {
     /// Build a theme, optionally aligned with the desktop's colour scheme.
@@ -323,6 +344,7 @@ impl Theme {
         }
     }
 
+    /// Install fonts and push the palette into egui's style.
     pub fn apply(&self, ctx: &egui::Context) {
         install_fonts(ctx);
 
@@ -446,6 +468,7 @@ impl Theme {
     }
 }
 
+/// Register the system Noto fonts (with fallbacks) with egui.
 fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
 

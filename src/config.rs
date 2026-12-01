@@ -1,13 +1,26 @@
+//! Persisted user configuration.
+//!
+//! The whole configuration is a single JSON document stored under
+//! `$XDG_CONFIG_HOME/manatee/config.json` (or `$MANATEE_CONFIG_DIR` when set,
+//! which is how the test harness isolates runs). Loading is forgiving: a
+//! missing or malformed file falls back to [`Config::default`], and every
+//! value is clamped by [`Config::sanitize`] so a hand-edited file cannot push
+//! the UI into an unusable state.
+
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 
+/// Application version, taken from `Cargo.toml` at compile time.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// How a pane lays out its entries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ViewMode {
+    /// Zoomable grid of large icons.
     Icons,
+    /// Tabular list with columns.
     Details,
 }
 
@@ -17,6 +30,7 @@ impl Default for ViewMode {
     }
 }
 
+/// The column a details view is sorted by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SortKey {
@@ -33,6 +47,7 @@ impl Default for SortKey {
 }
 
 impl SortKey {
+    /// Human-readable column title.
     #[allow(dead_code)]
     pub fn label(self) -> &'static str {
         match self {
@@ -44,38 +59,67 @@ impl SortKey {
     }
 }
 
+/// A user-defined shortcut in the sidebar.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Bookmark {
     pub name: String,
     pub path: PathBuf,
 }
 
+/// The complete persisted state.
+///
+/// `#[serde(default)]` means older config files (missing newer fields) still
+/// load, filling gaps from [`Config::default`].
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// Dark colour scheme.
     pub dark: bool,
+    /// Show dot-files.
     pub show_hidden: bool,
+    /// Default view mode for new panes.
     pub view: ViewMode,
+    /// Default sort column.
     pub sort: SortKey,
+    /// Sort ascending.
     pub ascending: bool,
+    /// Two panes side by side.
     pub split: bool,
+    /// Show the places sidebar.
     pub show_sidebar: bool,
+    /// Show the information panel.
     pub show_info: bool,
+    /// Sidebar width in points.
     pub sidebar_width: f32,
+    /// Information panel width in points.
     pub info_width: f32,
+    /// Icon size in the icon view.
     pub icon_size: f32,
+    /// Split view divider position (0.0–1.0).
     pub split_ratio: f32,
+    /// Last window size `[width, height]`.
     pub window: [f32; 2],
+    /// Sidebar bookmarks.
     pub bookmarks: Vec<Bookmark>,
+    /// Tabs to restore on startup.
     pub last_tabs: Vec<PathBuf>,
+    /// Second pane path for split view.
     pub last_split_path: Option<PathBuf>,
+    /// Ask before moving items to the Trash.
     pub confirm_delete: bool,
+    /// Restore the previous session on startup.
     pub restore_session: bool,
+    /// Generate image/PDF thumbnails.
     pub show_thumbnails: bool,
+    /// Sort folders before files.
     pub folders_first: bool,
+    /// Terminal emulator command.
     pub terminal: String,
+    /// Show the "Recent" sidebar section.
     pub show_recent: bool,
+    /// Maximum number of recent entries to keep.
     pub recent_max: usize,
+    /// Recently visited directories, most recent first.
     pub recent: Vec<PathBuf>,
 }
 
@@ -112,6 +156,9 @@ impl Default for Config {
 }
 
 impl Config {
+    /// Directory holding `config.json`.
+    ///
+    /// `MANATEE_CONFIG_DIR` overrides the XDG location (used by tests).
     pub fn dir() -> PathBuf {
         if let Some(dir) = std::env::var_os("MANATEE_CONFIG_DIR") {
             return PathBuf::from(dir);
@@ -121,10 +168,12 @@ impl Config {
             .join("manatee")
     }
 
+    /// Full path of the JSON config file.
     pub fn path() -> PathBuf {
         Self::dir().join("config.json")
     }
 
+    /// Load the config, falling back to defaults on any error.
     pub fn load() -> Self {
         let mut cfg = fs::read_to_string(Self::path())
             .ok()
@@ -134,6 +183,7 @@ impl Config {
         cfg
     }
 
+    /// Persist atomically: write a temp file, then rename over the target.
     pub fn save(&self) {
         let dir = Self::dir();
         if fs::create_dir_all(&dir).is_err() {
@@ -148,6 +198,10 @@ impl Config {
         }
     }
 
+    /// Clamp every numeric value into a safe range and drop stale paths.
+    ///
+    /// This runs on load, so a corrupted or hand-edited file cannot make the
+    /// window unreadably small or the panels collapse.
     pub fn sanitize(&mut self) {
         self.sidebar_width = self.sidebar_width.clamp(150.0, 420.0);
         self.info_width = self.info_width.clamp(220.0, 520.0);
@@ -165,16 +219,19 @@ impl Config {
         }
     }
 
+    /// Add a bookmark, or rename the existing one for the same path.
     pub fn add_bookmark(&mut self, name: String, path: PathBuf) {
         if let Some(existing) = self.bookmarks.iter_mut().find(|b| b.path == path) {
             existing.name = name;
         } else {
             self.bookmarks.push(Bookmark { name, path });
+            // Keep the sidebar list alphabetical, ignoring case.
             self.bookmarks
                 .sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
         }
     }
 
+    /// Remove the bookmark pointing at `path`.
     pub fn remove_bookmark(&mut self, path: &std::path::Path) {
         self.bookmarks.retain(|b| b.path != path);
     }

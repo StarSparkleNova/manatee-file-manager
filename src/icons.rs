@@ -19,6 +19,7 @@ struct IconKey {
     tint: Option<u32>,
 }
 
+/// Cache of rendered SVG icons and asynchronous thumbnails.
 pub struct IconCache {
     index: HashMap<String, PathBuf>,
     textures: HashMap<IconKey, TextureHandle>,
@@ -27,6 +28,7 @@ pub struct IconCache {
 }
 
 impl IconCache {
+    /// Build the cache for the given colour scheme.
     pub fn new(_ctx: &egui::Context, dark: bool) -> Self {
         Self {
             index: build_index(dark),
@@ -36,6 +38,7 @@ impl IconCache {
         }
     }
 
+    /// Switch light/dark icon sets, clearing cached textures.
     pub fn set_theme(&mut self, dark: bool) {
         if self.dark != dark {
             self.dark = dark;
@@ -44,6 +47,7 @@ impl IconCache {
         }
     }
 
+    /// Get (or render) a themed icon at `size` logical points.
     pub fn icon(
         &mut self,
         ctx: &egui::Context,
@@ -99,6 +103,7 @@ impl IconCache {
         Some(texture)
     }
 
+    /// Icon for a file/folder entry, honouring type and symlinks.
     pub fn file_icon(
         &mut self,
         ctx: &egui::Context,
@@ -154,6 +159,7 @@ fn fallback_names(name: &str) -> Vec<String> {
     names
 }
 
+/// Scan icon themes and pick the best file for each icon name.
 fn build_index(dark: bool) -> HashMap<String, PathBuf> {
     let mut roots = Vec::new();
     if dark {
@@ -252,6 +258,7 @@ struct ThumbResult {
     image: Option<ColorImage>,
 }
 
+/// Background thumbnail generator (images and first-page PDF renders).
 pub struct Thumbnails {
     tx: Sender<ThumbRequest>,
     rx: Receiver<ThumbResult>,
@@ -301,6 +308,7 @@ impl Thumbnails {
         }
     }
 
+    /// Upload finished thumbnails to the GPU.
     pub fn poll(&mut self, ctx: &egui::Context) {
         while let Ok(result) = self.rx.try_recv() {
             self.pending.remove(&result.key);
@@ -323,6 +331,7 @@ impl Thumbnails {
         }
     }
 
+    /// Request a thumbnail, returning a cached one immediately if available.
     pub fn get(
         &mut self,
         ctx: &egui::Context,
@@ -364,6 +373,7 @@ impl Thumbnails {
         self.failed.retain(|key| key.path != path);
     }
 
+    /// Forget all cached thumbnails.
     pub fn clear(&mut self) {
         self.cache.clear();
         self.order.clear();
@@ -371,6 +381,7 @@ impl Thumbnails {
     }
 }
 
+/// Whether `path` is an image or PDF we can render a preview for.
 pub fn is_thumbnailable(path: &Path) -> bool {
     let ext = path
         .extension()
@@ -383,6 +394,7 @@ pub fn is_thumbnailable(path: &Path) -> bool {
     )
 }
 
+/// Render a thumbnail on the worker thread.
 fn load_thumbnail(request: &ThumbRequest) -> Option<ColorImage> {
     if request.is_pdf {
         return pdf_thumbnail(&request.key.path, request.key.size);
@@ -405,6 +417,7 @@ fn load_thumbnail(request: &ThumbRequest) -> Option<ColorImage> {
     ))
 }
 
+/// Render page 1 of a PDF with `pdftoppm`.
 fn pdf_thumbnail(path: &Path, size: u32) -> Option<ColorImage> {
     let stamp = format!(
         "{}-{}-{}",

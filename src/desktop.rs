@@ -6,6 +6,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+// ---------------------------------------------------------------------------
+// Discovery
+// ---------------------------------------------------------------------------
+
+/// An installed application, parsed from a `.desktop` entry.
 #[derive(Clone, Debug)]
 pub struct DesktopApp {
     pub id: String,
@@ -19,6 +24,7 @@ pub struct DesktopApp {
 }
 
 impl DesktopApp {
+    /// Whether this app declares support for `mime` (handles `*/*` and `type/*`).
     pub fn supports(&self, mime: &str) -> bool {
         if self.mime_types.is_empty() {
             return false;
@@ -31,6 +37,7 @@ impl DesktopApp {
     }
 }
 
+/// Directories to scan for `.desktop` files, in priority order.
 pub fn application_dirs() -> Vec<PathBuf> {
     let mut dirs = vec![
         PathBuf::from("/usr/share/applications"),
@@ -49,6 +56,7 @@ pub fn application_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// Load every visible application, de-duplicated by desktop-file id.
 pub fn load_apps() -> Vec<DesktopApp> {
     let mut by_id: HashMap<String, DesktopApp> = HashMap::new();
     for dir in application_dirs() {
@@ -72,6 +80,7 @@ pub fn load_apps() -> Vec<DesktopApp> {
     apps
 }
 
+/// Parse a single `.desktop` file, returning `None` for hidden/terminal entries.
 fn parse_desktop_file(path: &Path) -> Option<DesktopApp> {
     let text = fs::read_to_string(path).ok()?;
     let mut in_entry = false;
@@ -135,6 +144,7 @@ fn parse_desktop_file(path: &Path) -> Option<DesktopApp> {
     })
 }
 
+/// Apps that can open `path`, falling back to all apps when nothing matches.
 #[allow(dead_code)]
 pub fn apps_for(path: &Path) -> Vec<DesktopApp> {
     let mime = mime_guess::from_path(path)
@@ -149,6 +159,11 @@ pub fn apps_for(path: &Path) -> Vec<DesktopApp> {
     matching
 }
 
+// ---------------------------------------------------------------------------
+// Launching
+// ---------------------------------------------------------------------------
+
+/// Open `path` with the desktop's default handler (`gio open`, then `xdg-open`).
 pub fn open_default(path: &Path) -> io::Result<()> {
     let args = [
         std::ffi::OsString::from("open"),
@@ -160,6 +175,7 @@ pub fn open_default(path: &Path) -> io::Result<()> {
     spawn_detached("xdg-open", &[path.as_os_str()])
 }
 
+/// Open `path` with a specific application.
 pub fn open_with(app: &DesktopApp, path: &Path) -> io::Result<()> {
     spawn_detached_os(
         "gio",
@@ -171,6 +187,7 @@ pub fn open_with(app: &DesktopApp, path: &Path) -> io::Result<()> {
     )
 }
 
+/// Open a terminal in `path`, trying the configured command then common fallbacks.
 pub fn open_terminal(path: &Path, configured: &str) -> io::Result<()> {
     let program = configured.trim();
     let base = Path::new(program)
@@ -208,11 +225,13 @@ pub fn open_terminal(path: &Path, configured: &str) -> io::Result<()> {
     ))
 }
 
+/// Convenience wrapper around [`spawn_detached_os`].
 fn spawn_detached(program: &str, args: &[&std::ffi::OsStr]) -> io::Result<()> {
     let owned: Vec<std::ffi::OsString> = args.iter().map(|a| a.to_os_string()).collect();
     spawn_detached_os(program, &owned)
 }
 
+/// Spawn a program fully detached from this process (no window, no wait).
 fn spawn_detached_os(program: &str, args: &[std::ffi::OsString]) -> io::Result<()> {
     let mut cmd = Command::new(program);
     cmd.args(args)

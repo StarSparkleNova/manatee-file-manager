@@ -45,6 +45,10 @@ impl ArchiveFormat {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Job state
+// ---------------------------------------------------------------------------
+
 pub struct JobShared {
     pub title: String,
     pub detail: String,
@@ -85,6 +89,7 @@ impl JobShared {
         }))
     }
 
+    /// Progress in 0.0-1.0 (bytes if known, else items).
     pub fn fraction(&self) -> f32 {
         if self.total_bytes > 0 {
             (self.done_bytes as f32 / self.total_bytes as f32).clamp(0.0, 1.0)
@@ -95,6 +100,7 @@ impl JobShared {
         }
     }
 
+    /// Ask the worker to stop at the next checkpoint.
     pub fn request_cancel(&self) {
         self.cancel.store(true, Ordering::Relaxed);
     }
@@ -122,6 +128,7 @@ pub struct Ops {
 }
 
 impl Ops {
+    /// Number of jobs not yet finished.
     pub fn running(&self) -> usize {
         self.jobs
             .iter()
@@ -129,6 +136,7 @@ impl Ops {
             .count()
     }
 
+    /// Collect finished jobs (and apply their undo entries).
     pub fn poll(&mut self) -> Vec<FinishedJob> {
         let mut finished = Vec::new();
         for job in &mut self.jobs {
@@ -213,6 +221,11 @@ impl Ops {
         });
     }
 
+    /// Copy or move `sources` into `dest`, resolving conflicts with `policy`.
+    // ---------------------------------------------------------------------------
+    // Public operations
+    // ---------------------------------------------------------------------------
+
     pub fn copy(
         &mut self,
         sources: Vec<PathBuf>,
@@ -226,6 +239,7 @@ impl Ops {
         });
     }
 
+    /// Move paths to the Trash.
     pub fn trash(&mut self, paths: Vec<PathBuf>) {
         self.spawn("Moving to Trash", move |shared| {
             let total = paths.len() as u64;
@@ -250,6 +264,7 @@ impl Ops {
         });
     }
 
+    /// Permanently delete paths.
     pub fn delete(&mut self, paths: Vec<PathBuf>) {
         self.spawn("Deleting", move |shared| {
             let total = paths.len() as u64;
@@ -269,6 +284,7 @@ impl Ops {
         });
     }
 
+    /// Restore Trash items to their original locations.
     pub fn restore(&mut self, items: Vec<TrashItem>) {
         self.spawn("Restoring from Trash", move |shared| {
             let total = items.len() as u64;
@@ -288,6 +304,7 @@ impl Ops {
         });
     }
 
+    /// Permanently delete specific Trash items.
     pub fn delete_trash_items(&mut self, items: Vec<TrashItem>) {
         self.spawn("Deleting from Trash", move |shared| {
             let total = items.len() as u64;
@@ -307,6 +324,7 @@ impl Ops {
         });
     }
 
+    /// Empty the Trash.
     pub fn empty_trash(&mut self) {
         self.spawn("Emptying Trash", move |shared| {
             let items = trash::list();
@@ -326,6 +344,7 @@ impl Ops {
         });
     }
 
+    /// Compute a folder's size recursively; returns a handle to poll.
     pub fn dir_size(&mut self, path: PathBuf) -> Arc<Mutex<JobShared>> {
         let handle = JobShared::new("Calculating folder size");
         self.spawn_with(handle.clone(), move |shared| {
@@ -393,6 +412,7 @@ impl Ops {
         handle
     }
 
+    /// Create an archive from `paths` in `dest_dir`.
     pub fn compress(
         &mut self,
         paths: Vec<PathBuf>,
@@ -503,6 +523,7 @@ impl Ops {
     }
 
     /// Extract an archive into the given destination directory.
+    /// Extract an archive into the given destination directory.
     pub fn extract(&mut self, archive: PathBuf, dest: PathBuf) {
         self.spawn("Extracting", move |shared| {
             set_detail(&shared, &archive);
@@ -573,6 +594,7 @@ impl Ops {
 
     /// Extract an archive into a freshly created folder named after it
     /// (what most file managers do for "Extract Here" on an archive).
+    /// Extract an archive into a new folder named after it.
     pub fn extract_new_folder(&mut self, archive: PathBuf, dest: PathBuf) {
         self.spawn("Extracting", move |shared| {
             let folder = fsu::unique_path(&dest, &fsu::archive_stem(&archive));
@@ -649,6 +671,7 @@ impl Ops {
         });
     }
 
+    /// Mount a remote URI with `gio`.
     pub fn mount(&mut self, uri: String) {
         self.spawn("Connecting", move |shared| {
             set_detail(&shared, &PathBuf::from(&uri));
@@ -679,6 +702,11 @@ impl Ops {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Workers and helpers
+// ---------------------------------------------------------------------------
+
+/// Worker for copy/move, including conflict resolution and undo records.
 fn run_copy(
     sources: Vec<PathBuf>,
     dest: PathBuf,
@@ -717,6 +745,7 @@ fn run_copy(
         let mut target = dest.join(name_os);
         let existed = fsu::path_exists(&target);
 
+        // Resolve any name clash up front according to the chosen policy.
         match policy {
             ConflictPolicy::Skip if existed => {
                 let (items, bytes) = dir_stats(src, &shared);
@@ -739,6 +768,7 @@ fn run_copy(
         set_detail(&shared, src);
         let target_existed = fsu::path_exists(&target);
 
+        // Moving is a rename (fast, same filesystem); copying walks the tree.
         if cut {
             let (items, bytes) = dir_stats(src, &shared);
             match fs::rename(src, &target) {
@@ -794,6 +824,7 @@ fn run_copy(
     finish_with_errors(&shared, errors);
 }
 
+/// Recursively copy a directory, updating progress and collecting created paths.
 fn copy_tree(
     src: &Path,
     dst: &Path,
@@ -883,6 +914,7 @@ fn copy_tree(
     Ok(())
 }
 
+/// Sum size and item count under `path`, reporting progress.
 fn dir_stats(path: &Path, shared: &Arc<Mutex<JobShared>>) -> (u64, u64) {
     let mut items = 0u64;
     let mut bytes = 0u64;
@@ -901,6 +933,7 @@ fn dir_stats(path: &Path, shared: &Arc<Mutex<JobShared>>) -> (u64, u64) {
     (items, bytes)
 }
 
+/// Deepest directory containing every path (used as the archive root).
 fn common_ancestor(paths: &[PathBuf]) -> Option<PathBuf> {
     let mut iter = paths.iter();
     let first = iter.next()?;
@@ -916,6 +949,7 @@ fn common_ancestor(paths: &[PathBuf]) -> Option<PathBuf> {
     Some(common)
 }
 
+/// Run an external command to completion, capturing stderr on failure.
 fn run_status(mut cmd: Command) -> Result<(), String> {
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -934,6 +968,7 @@ fn run_status(mut cmd: Command) -> Result<(), String> {
     }
 }
 
+/// Lock shared state, recovering from poisoning.
 fn lock(shared: &Arc<Mutex<JobShared>>) -> std::sync::MutexGuard<'_, JobShared> {
     shared
         .lock()

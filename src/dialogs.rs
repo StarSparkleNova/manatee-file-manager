@@ -16,6 +16,7 @@ use crate::undo::UndoEntry;
 use crate::widgets::{self, FallbackIcon};
 
 impl ManateeApp {
+    /// Render the active modal dialog, if any.
     pub fn render_dialogs(&mut self, ctx: &Context) {
         let Some(mut dialog) = self.dialog.take() else {
             return;
@@ -732,6 +733,7 @@ impl ManateeApp {
     }
 } // impl ManateeApp
 
+/// Single Close-button footer; returns whether it was clicked.
 fn close_footer(ui: &mut Ui, theme: &Theme) -> bool {
     ui.add_space(12.0);
     widgets::separator(ui, theme.border_soft);
@@ -754,6 +756,7 @@ fn close_footer(ui: &mut Ui, theme: &Theme) -> bool {
     clicked
 }
 
+/// Standard OK/Cancel footer; returns (ok, cancel).
 fn footer(ui: &mut Ui, theme: &Theme, ok_label: &str, destructive: bool) -> (bool, bool) {
     ui.add_space(12.0);
     widgets::separator(ui, theme.border_soft);
@@ -842,6 +845,7 @@ fn create_entry(parent: &PathBuf, name: &mut String, folder: bool) -> Result<Pat
     Ok(target)
 }
 
+/// Body of the Settings dialog.
 fn settings_ui(ui: &mut Ui, theme: &Theme, config: &mut crate::config::Config, dirty: &mut bool) {
     widgets::section_label(ui, "Appearance", theme.faint);
     let mut dark = config.dark;
@@ -915,6 +919,7 @@ fn settings_ui(ui: &mut Ui, theme: &Theme, config: &mut crate::config::Config, d
     ui.add_space(8.0);
 }
 
+/// Body of the keyboard-shortcuts dialog.
 fn shortcuts_ui(ui: &mut Ui, theme: &Theme) {
     let rows = [
         ("Ctrl+T", "New tab"),
@@ -971,6 +976,7 @@ fn shortcuts_ui(ui: &mut Ui, theme: &Theme) {
 // Properties
 // ---------------------------------------------------------------------------
 
+/// Body of the Properties dialog.
 fn properties_ui(
     ui: &mut Ui,
     theme: &Theme,
@@ -1259,6 +1265,7 @@ fn properties_ui(
     }
 }
 
+/// One label/value row in the Properties dialog.
 fn prop_line(ui: &mut Ui, theme: &Theme, label: &str, value: &str) {
     ui.horizontal(|ui| {
         ui.add_sized(
@@ -1279,6 +1286,7 @@ enum BatchOutcome {
     Apply(Vec<(PathBuf, PathBuf)>),
 }
 
+/// Compute the before/after paths shown in the batch-rename preview.
 fn batch_preview(batch: &BatchRenameDialog) -> Vec<(PathBuf, PathBuf)> {
     let mut pairs = Vec::new();
     for (index, path) in batch.paths.iter().enumerate() {
@@ -1318,6 +1326,7 @@ fn batch_preview(batch: &BatchRenameDialog) -> Vec<(PathBuf, PathBuf)> {
     pairs
 }
 
+/// Body of the batch-rename dialog; returns the chosen outcome.
 fn batch_rename_ui(ui: &mut Ui, theme: &Theme, batch: &mut BatchRenameDialog) -> BatchOutcome {
     ui.horizontal(|ui| {
         ui.add_sized(
@@ -1429,6 +1438,7 @@ fn batch_rename_ui(ui: &mut Ui, theme: &Theme, batch: &mut BatchRenameDialog) ->
     outcome
 }
 
+/// Validate and perform the batch rename, returning the changed pairs.
 fn apply_batch(
     batch: &BatchRenameDialog,
     pairs: &[(PathBuf, PathBuf)],

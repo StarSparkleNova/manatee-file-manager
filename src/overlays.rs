@@ -14,6 +14,7 @@ use crate::view;
 use crate::widgets::{self, FallbackIcon};
 
 impl ManateeApp {
+    /// Render floating overlays: drag ghost, drop hint, jobs and toasts.
     pub fn render_overlays(&mut self, ctx: &Context) {
         view::resolve_drag(self, ctx);
         view::paint_drag_ghost(self, ctx);
@@ -32,6 +33,11 @@ impl ManateeApp {
     }
 } // impl ManateeApp
 
+// ---------------------------------------------------------------------------
+// Operations
+// ---------------------------------------------------------------------------
+
+/// Floating panel listing background jobs with progress/cancel.
 fn operations_panel(app: &mut ManateeApp, ctx: &Context, theme: &Theme) {
     let running = app.ops.running();
     let mut close = false;
@@ -157,6 +163,11 @@ fn operations_panel(app: &mut ManateeApp, ctx: &Context, theme: &Theme) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Toasts
+// ---------------------------------------------------------------------------
+
+/// Stack of transient notifications in the top-right.
 fn toasts_panel(app: &mut ManateeApp, ctx: &Context, theme: &Theme) {
     if app.ui.toasts.is_empty() {
         return;
@@ -224,6 +235,11 @@ fn toasts_panel(app: &mut ManateeApp, ctx: &Context, theme: &Theme) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// External drop hint
+// ---------------------------------------------------------------------------
+
+/// Highlight the pane when files are dragged in from another app.
 fn paint_external_drop(app: &ManateeApp, ctx: &Context, theme: &Theme) {
     let Some(pane) = app.active_pane() else {
         return;

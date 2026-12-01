@@ -25,6 +25,10 @@ pub struct TrashMeta {
 }
 
 #[derive(Clone, Debug)]
+// ---------------------------------------------------------------------------
+// Model
+// ---------------------------------------------------------------------------
+
 pub struct Entry {
     pub path: PathBuf,
     pub name: String,
@@ -95,9 +99,15 @@ impl Entry {
     }
 }
 
+/// Whether `path` is the virtual Trash location (`trash://`).
 pub fn is_trash_path(path: &Path) -> bool {
     path.as_os_str() == TRASH_URI
 }
+
+/// Read a directory (or the virtual Trash) into a list of [`Entry`] values.
+// ---------------------------------------------------------------------------
+// Directory reading
+// ---------------------------------------------------------------------------
 
 pub fn read_dir(path: &Path) -> io::Result<Vec<Entry>> {
     if is_trash_path(path) {
@@ -130,14 +140,21 @@ pub fn entry_count(path: &Path) -> usize {
         .unwrap_or(0)
 }
 
+/// Whether `path` exists (following symlinks).
+// ---------------------------------------------------------------------------
+// Path helpers
+// ---------------------------------------------------------------------------
+
 pub fn path_exists(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }
 
+/// Whether `child` is inside `parent`.
 pub fn is_within(parent: &Path, child: &Path) -> bool {
     child.starts_with(parent)
 }
 
+/// Return `dir/name`, or `dir/name (n)` if that already exists.
 pub fn unique_path(dir: &Path, name: &str) -> PathBuf {
     let first = dir.join(name);
     if !path_exists(&first) {
@@ -160,6 +177,7 @@ fn split_name(name: &str) -> (&str, &str) {
     }
 }
 
+/// The subset of `sources` that would overwrite something in `dest`.
 pub fn conflicts(sources: &[PathBuf], dest: &Path) -> Vec<PathBuf> {
     sources
         .iter()
@@ -168,6 +186,7 @@ pub fn conflicts(sources: &[PathBuf], dest: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Delete a file, symlink or directory tree.
 pub fn remove_path(path: &Path) -> io::Result<()> {
     let meta = fs::symlink_metadata(path)?;
     if meta.is_dir() && !meta.file_type().is_symlink() {
@@ -177,6 +196,7 @@ pub fn remove_path(path: &Path) -> io::Result<()> {
     }
 }
 
+/// Copy access/modification times from `src` to `dst` (Unix only).
 pub fn copy_times(src: &Path, dst: &Path, follow: bool) -> io::Result<()> {
     let meta = if follow {
         fs::metadata(src)?
@@ -204,6 +224,7 @@ pub fn copy_times(src: &Path, dst: &Path, follow: bool) -> io::Result<()> {
     }
 }
 
+/// `(free, total)` bytes for the filesystem containing `path`.
 pub fn free_space(path: &Path) -> Option<(u64, u64)> {
     let cpath = CString::new(path.as_os_str().as_bytes()).ok()?;
     let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
@@ -216,6 +237,11 @@ pub fn free_space(path: &Path) -> Option<(u64, u64)> {
     let free = stat.f_bavail as u64 * block;
     Some((free, total))
 }
+
+/// Human-readable size, e.g. `1.50 KiB`.
+// ---------------------------------------------------------------------------
+// Formatting
+// ---------------------------------------------------------------------------
 
 pub fn format_size(bytes: u64) -> String {
     const UNITS: [&str; 6] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
@@ -238,6 +264,8 @@ pub fn format_size(bytes: u64) -> String {
 }
 
 #[allow(dead_code)]
+/// Thousands-separated integer, e.g. `1,234,567`.
+#[allow(dead_code)]
 pub fn format_count(n: usize) -> String {
     let s = n.to_string();
     let mut out = String::with_capacity(s.len() + s.len() / 3);
@@ -250,6 +278,7 @@ pub fn format_count(n: usize) -> String {
     out
 }
 
+/// Short timestamp: today → `HH:MM`, this year → `DD Mon`, else with year.
 pub fn format_datetime(time: SystemTime) -> String {
     let dt: DateTime<Local> = time.into();
     let today = Local::now().date_naive();
@@ -265,11 +294,13 @@ pub fn format_datetime(time: SystemTime) -> String {
     }
 }
 
+/// Full timestamp `YYYY-MM-DD HH:MM:SS`.
 pub fn format_datetime_full(time: SystemTime) -> String {
     let dt: DateTime<Local> = time.into();
     dt.format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
+/// Render mode bits as `rwxr-xr-x` (with a leading `d`/`l`).
 pub fn permissions_string(meta: &Metadata) -> String {
     let mode = meta.permissions().mode();
     let mut out = String::with_capacity(10);
@@ -297,10 +328,12 @@ pub fn permissions_string(meta: &Metadata) -> String {
     out
 }
 
+/// Change permission bits (Unix only).
 pub fn chmod(path: &Path, mode: u32) -> io::Result<()> {
     fs::set_permissions(path, fs::Permissions::from_mode(mode & 0o7777))
 }
 
+/// Owner user name, or the numeric uid if it cannot be resolved.
 pub fn owner_name(meta: &Metadata) -> String {
     unsafe {
         let mut pwd: libc::passwd = std::mem::zeroed();
@@ -322,6 +355,7 @@ pub fn owner_name(meta: &Metadata) -> String {
     meta.uid().to_string()
 }
 
+/// Group name, or the numeric gid if it cannot be resolved.
 pub fn group_name(meta: &Metadata) -> String {
     unsafe {
         let mut grp: libc::group = std::mem::zeroed();
@@ -343,6 +377,7 @@ pub fn group_name(meta: &Metadata) -> String {
     meta.gid().to_string()
 }
 
+/// Heuristic: does this look like a text file we can preview?
 pub fn is_text_file(path: &Path) -> bool {
     let ext = path
         .extension()
@@ -430,6 +465,7 @@ pub fn is_text_file(path: &Path) -> bool {
     control * 20 < n
 }
 
+/// Read the first `max_chars` characters of a text file.
 pub fn read_text_preview(path: &Path, max_chars: usize) -> Option<String> {
     if !is_text_file(path) {
         return None;
@@ -450,6 +486,11 @@ pub fn read_text_preview(path: &Path, max_chars: usize) -> Option<String> {
     }
     Some(out)
 }
+
+/// Sort entries by `key`, optionally folders-first.
+// ---------------------------------------------------------------------------
+// Sorting and comparison
+// ---------------------------------------------------------------------------
 
 pub fn sort_entries(
     entries: &mut [Entry],
@@ -478,6 +519,7 @@ pub fn sort_entries(
 }
 
 /// Case-insensitive natural ordering ("file2" before "file10").
+/// Compare strings so `file2` sorts before `file10`.
 pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     let a = a.as_bytes();
@@ -517,6 +559,7 @@ pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     a.len().cmp(&b.len()).then_with(|| a.cmp(b))
 }
 
+/// Path with `$HOME` collapsed to `~`.
 pub fn display_path(path: &Path) -> String {
     if is_trash_path(path) {
         return "Trash".to_string();
@@ -535,6 +578,7 @@ pub fn display_path(path: &Path) -> String {
     path.display().to_string()
 }
 
+/// Last component of a path (or `/` for the root).
 pub fn path_title(path: &Path) -> String {
     if is_trash_path(path) {
         return "Trash".to_string();
@@ -563,6 +607,10 @@ const EXECUTABLE_EXTENSIONS: &[&str] = &[
 /// True for native binaries (ELF), scripts with a `#!` line, and files whose
 /// extension is a known runnable format. Also true when the execute bit is
 /// already set, so it can be cleared again.
+/// Whether a file is the kind of thing that can be marked executable.
+///
+/// True for ELF binaries, scripts with a `#!` line, known runnable extensions,
+/// or files that already have an execute bit.
 pub fn is_executable_candidate(path: &Path) -> bool {
     if let Ok(meta) = fs::metadata(path) {
         if meta.permissions().mode() & 0o111 != 0 {
@@ -591,6 +639,7 @@ pub fn is_executable_candidate(path: &Path) -> bool {
     false
 }
 
+/// Whether the file extension is a supported archive.
 pub fn is_archive(path: &Path) -> bool {
     let name = path
         .file_name()
@@ -604,6 +653,8 @@ pub fn is_archive(path: &Path) -> bool {
     .any(|ext| name.ends_with(ext))
 }
 
+#[allow(dead_code)]
+/// Archive name without its extension (used for "Extract Here" folders).
 #[allow(dead_code)]
 pub fn archive_stem(path: &Path) -> String {
     let name = path
@@ -744,6 +795,11 @@ fn capitalize(s: &str) -> String {
         None => String::new(),
     }
 }
+
+/// Choose an icon name for an entry.
+// ---------------------------------------------------------------------------
+// Icons and type names
+// ---------------------------------------------------------------------------
 
 pub fn icon_for(path: &Path, name: &str, is_dir: bool, is_symlink: bool, is_exec: bool) -> String {
     if is_dir {

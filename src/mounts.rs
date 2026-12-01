@@ -4,6 +4,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+// ---------------------------------------------------------------------------
+// Mount discovery
+// ---------------------------------------------------------------------------
+
+/// A user-visible mount: a data partition, removable drive or network share.
 #[derive(Clone, Debug)]
 pub struct Mount {
     pub device: String,
@@ -14,6 +19,12 @@ pub struct Mount {
     pub network: bool,
 }
 
+/// Enumerate interesting mounts by parsing `/proc/self/mounts`.
+///
+/// Pseudo filesystems, boot partitions and the long tail of system mounts are
+/// filtered out; what remains is the root, home, removable media, GVfs network
+/// shares and real data partitions. The result is sorted root → removable →
+/// data → network.
 pub fn list() -> Vec<Mount> {
     let mut mounts = Vec::new();
     let Ok(text) = fs::read_to_string("/proc/self/mounts") else {
@@ -128,6 +139,7 @@ pub fn list() -> Vec<Mount> {
     mounts
 }
 
+/// Filesystems that never represent user data.
 fn is_pseudo(fstype: &str) -> bool {
     matches!(
         fstype,
@@ -161,6 +173,7 @@ fn is_pseudo(fstype: &str) -> bool {
     )
 }
 
+/// Decode `/proc` octal escapes (e.g. `\040`) into a real path.
 fn unescape(input: &str) -> String {
     // Mount points are byte strings with octal escapes; decode to bytes first
     // so non-ASCII UTF-8 paths are not mangled.
@@ -182,6 +195,7 @@ fn unescape(input: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Turn a GVfs mount directory name into a friendly `scheme: host` label.
 fn gvfs_label(mountpoint: &str) -> String {
     let name = mountpoint
         .rsplit('/')
@@ -199,6 +213,11 @@ fn gvfs_label(mountpoint: &str) -> String {
     name
 }
 
+// ---------------------------------------------------------------------------
+// Ejection
+// ---------------------------------------------------------------------------
+
+/// Unmount a removable device or disconnect a network share.
 pub fn eject(mount: &Mount) -> std::io::Result<String> {
     if mount.device.starts_with("/dev/") {
         let output = Command::new("udisksctl")
@@ -232,6 +251,7 @@ pub fn eject(mount: &Mount) -> std::io::Result<String> {
     }
 }
 
+/// The most specific mount containing `path`.
 #[allow(dead_code)]
 pub fn device_for_path(path: &Path) -> Option<Mount> {
     list()

@@ -25,6 +25,7 @@ use crate::undo::{UndoEntry, UndoStack};
 // Panes and tabs
 // ---------------------------------------------------------------------------
 
+/// State of a running recursive search attached to a pane.
 pub struct SearchSession {
     pub query: String,
     pub handle: SearchHandle,
@@ -33,6 +34,7 @@ pub struct SearchSession {
     pub error: Option<String>,
 }
 
+/// One file view: its location, history, entries, selection and view state.
 pub struct Pane {
     pub id: u64,
     pub path: PathBuf,
@@ -449,6 +451,7 @@ impl Pane {
     }
 }
 
+/// A tab: one or two panes plus which one is active.
 pub struct Tab {
     pub id: u64,
     pub panes: Vec<Pane>,
@@ -476,18 +479,21 @@ pub enum ToastKind {
     Error,
 }
 
+/// A transient notification.
 pub struct Toast {
     pub text: String,
     pub kind: ToastKind,
     pub created: Instant,
 }
 
+/// In-place editing of the location bar.
 pub struct PathEdit {
     pub text: String,
     pub focus: bool,
 }
 
 #[derive(Clone)]
+/// An in-progress internal drag.
 pub struct DragState {
     pub paths: Vec<PathBuf>,
     pub pos: Pos2,
@@ -503,6 +509,7 @@ pub enum DropKind {
 }
 
 #[derive(Clone)]
+/// A rectangle that accepts a drop, and where it points.
 pub struct DropTarget {
     pub rect: Rect,
     pub path: PathBuf,
@@ -512,6 +519,7 @@ pub struct DropTarget {
     pub tab: Option<u64>,
 }
 
+/// Rubber-band selection rectangle.
 pub struct RubberBand {
     pub pane: u64,
     pub start: Pos2,
@@ -520,6 +528,7 @@ pub struct RubberBand {
     pub base: HashSet<PathBuf>,
 }
 
+/// Short-lived UI state that is not persisted.
 pub struct UiState {
     pub path_edit: Option<PathEdit>,
     pub search_focus: bool,
@@ -577,6 +586,7 @@ impl UiState {
 }
 
 #[derive(Clone)]
+/// Internal clipboard for copy/cut/paste.
 pub struct Clipboard {
     pub paths: Vec<PathBuf>,
     pub cut: bool,
@@ -599,6 +609,7 @@ pub struct PropMeta {
     pub item_count: Option<usize>,
 }
 
+/// State for the Properties dialog.
 pub struct PropertiesDialog {
     pub paths: Vec<PathBuf>,
     pub meta: Vec<PropMeta>,
@@ -612,6 +623,7 @@ pub struct PropertiesDialog {
     pub error: Option<String>,
 }
 
+/// State for the batch-rename dialog.
 pub struct BatchRenameDialog {
     pub paths: Vec<PathBuf>,
     pub find: String,
@@ -625,6 +637,7 @@ pub struct BatchRenameDialog {
     pub error: Option<String>,
 }
 
+/// Every modal dialog the app can show.
 pub enum Dialog {
     Rename {
         path: PathBuf,
@@ -730,6 +743,8 @@ impl Dialog {
 // ---------------------------------------------------------------------------
 
 #[allow(dead_code)]
+/// A deferred command, queued by the UI and applied later in the frame.
+#[allow(dead_code)]
 pub enum Action {
     ActivateTab(usize),
     CloseTab(u64),
@@ -824,6 +839,7 @@ pub enum Action {
 // Application
 // ---------------------------------------------------------------------------
 
+/// The whole application: state, panes, jobs and pending actions.
 pub struct ManateeApp {
     pub config: Config,
     pub theme: Theme,
@@ -854,6 +870,7 @@ pub struct ManateeApp {
 
 #[allow(dead_code)]
 impl ManateeApp {
+    /// Build the app, loading config, theme, icons and the saved session.
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let mut config = Config::load();
         // The desktop colour scheme wins; the saved preference is only a
@@ -1030,6 +1047,7 @@ impl ManateeApp {
 
     // -- update loop --------------------------------------------------------
 
+    /// One frame: render chrome, apply queued actions, render dialogs/overlays.
     pub fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         self.begin_frame(ctx);
         self.handle_shortcuts(ctx);
@@ -1055,6 +1073,7 @@ impl ManateeApp {
         self.end_frame(ctx);
     }
 
+    /// Per-frame setup: clear transient state, poll jobs/searches, sync panes.
     fn begin_frame(&mut self, ctx: &Context) {
         self.ui.drop_targets.clear();
         self.ui.hovered_drop = None;
@@ -1194,6 +1213,7 @@ impl ManateeApp {
         ctx.request_repaint_after(Duration::from_millis(400));
     }
 
+    /// Per-frame teardown: persist config/session and request repaints.
     fn end_frame(&mut self, ctx: &Context) {
         if let Some(pane) = self.active_pane() {
             let view = pane.view;
@@ -1241,6 +1261,7 @@ impl ManateeApp {
         }
     }
 
+    /// Persist session tabs and config to disk.
     pub fn save_state(&mut self) {
         self.session_dirty = false;
         self.config_dirty = false;
@@ -1279,6 +1300,7 @@ impl ManateeApp {
 
     // -- keyboard -----------------------------------------------------------
 
+    /// Translate keyboard events into [`Action`]s.
     fn handle_shortcuts(&mut self, ctx: &Context) {
         if self.dialog.is_some() {
             return;
@@ -1652,6 +1674,7 @@ impl ManateeApp {
         pane.toggle(cursor);
     }
 
+    /// Arrow/Home/End/Page navigation of the cursor and selection.
     fn move_cursor_key(&mut self, keys: Vec<Key>, shift: bool) {
         let Some(pane) = self.active_pane() else {
             return;
@@ -1759,6 +1782,11 @@ impl ManateeApp {
 
     // -- actions ------------------------------------------------------------
 
+    /// Drain the pending action queue, mutating state accordingly.
+    ///
+    /// This is a large `match` over every [`Action`]. It runs twice per frame
+    /// (before and after the central view) so actions queued by rendering are
+    /// handled promptly.
     pub fn apply_actions(&mut self, ctx: &Context) {
         for _ in 0..8 {
             if self.pending.is_empty() {
@@ -2480,6 +2508,7 @@ impl ManateeApp {
         self.ui.toast(format!("Undid {label}"), ToastKind::Info);
     }
 
+    /// Gather metadata for `paths` and open the Properties dialog.
     fn open_properties(&mut self, paths: Vec<PathBuf>) {
         if paths.is_empty() {
             return;

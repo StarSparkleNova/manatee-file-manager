@@ -19,6 +19,7 @@ use crate::widgets::{self, FallbackIcon};
 // ---------------------------------------------------------------------------
 
 impl ManateeApp {
+    /// Render the tab strip (tabs, new-tab button, window menu).
     pub fn render_tab_bar(&mut self, ctx: &Context) {
         let theme = self.theme.clone();
         let mut actions: Vec<Action> = Vec::new();
@@ -242,6 +243,7 @@ impl ManateeApp {
     }
 } // impl ManateeApp
 
+/// A single tab pill; returns (tab response, close-button response).
 fn tab_item(
     ui: &mut Ui,
     theme: &Theme,
@@ -323,6 +325,7 @@ fn tab_item(
 // ---------------------------------------------------------------------------
 
 impl ManateeApp {
+    /// Render the navigation/search/breadcrumb toolbar.
     pub fn render_toolbar(&mut self, ctx: &Context) {
         let theme = self.theme.clone();
         let Some(pane) = self.active_pane() else {
@@ -530,6 +533,7 @@ impl ManateeApp {
 } // impl ManateeApp
 
 impl ManateeApp {
+    /// Render the toggleable search row below the toolbar.
     pub fn render_search_row(&mut self, ctx: &Context) {
         if !self.ui.show_search {
             return;
@@ -653,6 +657,7 @@ impl ManateeApp {
     }
 } // impl ManateeApp
 
+/// Split a path into clickable breadcrumb segments.
 fn breadcrumb_segments(path: &Path) -> Vec<(String, PathBuf)> {
     if fsu::is_trash_path(path) {
         return vec![("Trash".to_string(), path.to_path_buf())];
@@ -707,6 +712,7 @@ fn expand_path(text: &str, current: &Path) -> PathBuf {
 // ---------------------------------------------------------------------------
 
 impl ManateeApp {
+    /// Render the places sidebar (places, bookmarks, recent, devices).
     pub fn render_sidebar(&mut self, ctx: &Context) {
         if !self.config.show_sidebar {
             return;
@@ -1045,6 +1051,7 @@ impl ManateeApp {
     }
 } // impl ManateeApp
 
+/// Register a sidebar row as a drop target and paint hover feedback.
 fn register_sidebar_drop(
     response: &egui::Response,
     path: &Path,
@@ -1069,6 +1076,7 @@ fn register_sidebar_drop(
     }
 }
 
+/// One clickable sidebar row with an icon badge and optional count.
 fn sidebar_row(
     ui: &mut Ui,
     icons: &mut IconCache,
@@ -1172,6 +1180,7 @@ fn sidebar_row(
 // ---------------------------------------------------------------------------
 
 impl ManateeApp {
+    /// Render the information panel for the current selection.
     pub fn render_info(&mut self, ctx: &Context) {
         if !self.config.show_info {
             return;
@@ -1471,6 +1480,7 @@ impl ManateeApp {
     }
 } // impl ManateeApp
 
+/// A label/value pair in the information panel.
 fn info_row(ui: &mut Ui, theme: &Theme, label: &str, value: &str) {
     ui.add_space(2.0);
     ui.label(
@@ -1496,6 +1506,7 @@ fn pluralize(count: usize, word: &str) -> String {
 // ---------------------------------------------------------------------------
 
 impl ManateeApp {
+    /// Render the bottom status bar (counts, selection, free space).
     pub fn render_status(&mut self, ctx: &Context) {
         let theme = self.theme.clone();
         let Some(pane) = self.active_pane() else {
