@@ -100,6 +100,7 @@ pub fn icon_button(
     response
 }
 
+#[allow(dead_code)]
 pub fn text_icon_button(
     ui: &mut Ui,
     theme: &Theme,

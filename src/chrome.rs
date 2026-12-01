@@ -202,22 +202,6 @@ pub fn render_tab_bar(&mut self, ctx: &Context) {
                             ui.close_menu();
                         }
                     });
-                    ui.add_space(2.0);
-                    if widgets::icon_button(
-                        ui,
-                        icons,
-                        &theme,
-                        "window-close",
-                        FallbackIcon::Close,
-                        13.0,
-                        true,
-                        false,
-                        "Quit (Ctrl+Q)",
-                    )
-                    .clicked()
-                    {
-                        actions.push(Action::Quit);
-                    }
                 });
             });
             // Signature brand rule under the tab strip.
@@ -829,7 +813,28 @@ pub fn render_sidebar(&mut self, ctx: &Context) {
                         }
                     });
 
-                    widgets::section_label(ui, "Bookmarks", theme.accent);
+                    ui.horizontal(|ui| {
+                        widgets::section_label(ui, "Bookmarks", theme.accent);
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if widgets::icon_button(
+                                ui,
+                                icons,
+                                &theme,
+                                "list-add",
+                                FallbackIcon::Plus,
+                                12.0,
+                                true,
+                                false,
+                                "Bookmark the current folder",
+                            )
+                            .clicked()
+                            {
+                                if let Some(path) = active_path.clone() {
+                                    actions.push(Action::AddBookmark(path));
+                                }
+                            }
+                        });
+                    });
                     if bookmarks.is_empty() {
                         ui.add_space(2.0);
                         ui.label(
@@ -986,24 +991,6 @@ pub fn render_sidebar(&mut self, ctx: &Context) {
                         actions.push(Action::ConnectServer);
                     }
 
-                    ui.add_space(8.0);
-                    widgets::separator(ui, theme.border_soft);
-                    ui.add_space(4.0);
-                    if widgets::text_icon_button(
-                        ui,
-                        &theme,
-                        "Add bookmark",
-                        None,
-                        FallbackIcon::Plus,
-                        false,
-                        "Bookmark the current folder",
-                    )
-                    .clicked()
-                    {
-                        if let Some(path) = active_path.clone() {
-                            actions.push(Action::AddBookmark(path));
-                        }
-                    }
                 });
         });
 
