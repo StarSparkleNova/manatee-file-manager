@@ -466,6 +466,14 @@ fn draw_details(
                 "This folder is empty"
             };
             draw_empty(ui, base, theme, text);
+            // The empty area still needs a click target so the context menu
+            // (New Folder, Paste, Open in Terminal, …) works in empty folders.
+            let background =
+                ui.interact(base, ui.id().with(("details-bg", pane.id)), Sense::click());
+            empty_context_menu(ui, &background, theme, pane, pending);
+            if background.clicked() {
+                pane.clear_selection();
+            }
             pane.content_rect = base;
             return;
         }
@@ -693,6 +701,13 @@ fn draw_icons(
                 "This folder is empty"
             };
             draw_empty(ui, base, theme, text);
+            // Same as above: keep the empty area interactive.
+            let background =
+                ui.interact(base, ui.id().with(("icons-bg", pane.id)), Sense::click());
+            empty_context_menu(ui, &background, theme, pane, pending);
+            if background.clicked() {
+                pane.clear_selection();
+            }
             pane.content_rect = base;
             return;
         }
