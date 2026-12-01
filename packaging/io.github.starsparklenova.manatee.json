@@ -1,7 +1,7 @@
 {
   "app-id": "io.github.starsparklenova.manatee",
   "runtime": "org.freedesktop.Platform",
-  "runtime-version": "24.08",
+  "runtime-version": "25.08",
   "sdk": "org.freedesktop.Sdk",
   "sdk-extensions": [
     "org.freedesktop.Sdk.Extension.rust-stable"
@@ -35,8 +35,9 @@
         "cargo --offline build --release --locked",
         "install -Dm755 target/release/manatee /app/bin/manatee",
         "install -Dm644 manatee.desktop /app/share/applications/io.github.starsparklenova.manatee.desktop",
+        "sed -i 's/^Icon=.*/Icon=io.github.starsparklenova.manatee/' /app/share/applications/io.github.starsparklenova.manatee.desktop",
         "install -Dm644 packaging/io.github.starsparklenova.manatee.metainfo.xml /app/share/metainfo/io.github.starsparklenova.manatee.metainfo.xml",
-        "for size in 16 24 32 48 64 128 256 512; do install -Dm644 assets/icons/manatee-$size.png /app/share/icons/hicolor/${size}x${size}/apps/manatee.png; done"
+        "for size in 16 24 32 48 64 128 256 512; do install -Dm644 assets/icons/manatee-$size.png /app/share/icons/hicolor/${size}x${size}/apps/io.github.starsparklenova.manatee.png; done"
       ],
       "sources": [
         {
