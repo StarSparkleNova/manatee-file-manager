@@ -98,6 +98,12 @@ the [releases page](https://github.com/StarSparkleNova/manatee-file-manager/rele
 unpack it and run `./manatee`, or copy the bundled icons and
 `manatee.desktop` into `~/.local/share` as described in `install.sh`.
 
+## Documentation
+
+User and developer docs live in [`wiki/`](wiki/Home.md): installation, usage,
+shortcuts, drag & drop, search, archives, Trash, configuration, troubleshooting
+and a development/architecture guide.
+
 ## Building
 
 Requirements: a recent stable Rust toolchain and the usual Linux desktop
