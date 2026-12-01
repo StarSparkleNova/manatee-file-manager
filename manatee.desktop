@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Manatee
+GenericName=File Manager
+Comment=Fast file manager for the Linux desktop
+Exec=manatee %U
+Icon=manatee
+Terminal=false
+StartupNotify=true
+StartupWMClass=manatee
+Categories=System;FileManager;
+Keywords=files;folders;manager;browser;directory;
+MimeType=inode/directory;
+Actions=new-window;new-tab;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=manatee --new-window
+
+[Desktop Action new-tab]
+Name=New Tab
+Exec=manatee
