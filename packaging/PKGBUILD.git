@@ -1,0 +1,46 @@
+# Maintainer: Manatee File Manager contributors
+
+pkgname=manatee-git
+pkgver=0.1.1
+pkgrel=1
+pkgdesc="A fast, lightweight file manager for the Linux desktop (built from source)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/StarSparkleNova/manatee-file-manager"
+license=('MIT')
+depends=('breeze-icons' 'gtk-update-icon-cache')
+makedepends=('rust' 'cargo' 'gcc' 'pkgconf')
+optdepends=(
+    'unzip: ZIP archive extraction'
+    'tar: tar archive extraction'
+    '7zip: 7z/RAR archive extraction'
+    'poppler: PDF thumbnails'
+    'gvfs: remote locations (sftp/smb/ftp/dav)'
+    'udisks2: removable device ejection'
+)
+provides=('manatee')
+conflicts=('manatee' 'manatee-bin')
+
+source=("$pkgname::git+https://github.com/StarSparkleNova/manatee-file-manager.git")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd "$srcdir/$pkgname"
+    grep '^version' Cargo.toml | head -1 | cut -d'"' -f2
+}
+
+build() {
+    cd "$srcdir/$pkgname"
+    cargo build --release --locked
+}
+
+package() {
+    cd "$srcdir/$pkgname"
+    install -Dm755 target/release/manatee "$pkgdir/usr/bin/manatee"
+    install -Dm644 manatee.desktop "$pkgdir/usr/share/applications/manatee.desktop"
+    for size in 16 24 32 48 64 128 256 512; do
+        install -Dm644 "assets/icons/manatee-$size.png" \
+            "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/manatee.png"
+    done
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

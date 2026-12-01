@@ -1,0 +1,54 @@
+name: manatee
+base: core24
+adopt-info: manatee
+summary: Fast, lightweight file manager
+description: |
+  Manatee is a fast, lightweight file manager for the Linux desktop. It is a
+  single self-contained binary with no desktop-environment dependencies:
+  tabs, split view, icon/details views, recursive search, background file
+  operations, Trash, archives, previews and remote mounts.
+grade: stable
+confinement: strict
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  manatee:
+    command: manatee
+    desktop: manatee.desktop
+    plugs:
+      - home
+      - removable-media
+      - network
+      - x11
+      - wayland
+      - desktop
+      - desktop-legacy
+      - gsettings
+
+parts:
+  manatee:
+    plugin: rust
+    source: .
+    build-packages:
+      - pkg-config
+      - libxkbcommon-dev
+      - libwayland-dev
+      - libx11-dev
+      - libgl1-mesa-dev
+      - libegl1-mesa-dev
+    stage-packages:
+      - libxkbcommon0
+      - libwayland-client0
+      - libx11-6
+      - libgl1
+      - libegl1
+    override-build: |
+      craftctl default
+      craftctl set version="$(grep '^version' Cargo.toml | head -1 | cut -d'"' -f2)"
+      install -Dm644 manatee.desktop "$SNAPCRAFT_PART_INSTALL/manatee.desktop"
+      for size in 16 24 32 48 64 128 256 512; do
+        install -Dm644 "assets/icons/manatee-$size.png" \
+          "$SNAPCRAFT_PART_INSTALL/snap/gui/icon_$size.png" || true
+      done

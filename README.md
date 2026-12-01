@@ -98,6 +98,11 @@ the [releases page](https://github.com/StarSparkleNova/manatee-file-manager/rele
 unpack it and run `./manatee`, or copy the bundled icons and
 `manatee.desktop` into `~/.local/share` as described in `install.sh`.
 
+## Packages
+
+Packaging recipes for the AUR, Flatpak/Flathub, Snap and AppStream live in
+[`packaging/`](packaging/README.md).
+
 ## Documentation
 
 User and developer docs live in [`wiki/`](wiki/Home.md): installation, usage,
