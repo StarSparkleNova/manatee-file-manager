@@ -82,7 +82,20 @@ was written from scratch.
 
 Prebuilt Linux binaries (x86_64 and aarch64) and a source archive are
 attached to every [release](https://github.com/StarSparkleNova/manatee-file-manager/releases).
-Unpack the archive and run `manatee`, or copy the bundled icons and
+
+**One-line install** (no Rust toolchain required):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/StarSparkleNova/manatee-file-manager/master/install-online.sh | sh
+```
+
+This downloads the right build for your architecture and installs it,
+its icons and its desktop entry into `~/.local`. Use `PREFIX=/usr/local`
+to install system-wide.
+
+Prefer to do it by hand? Download the archive for your architecture from
+the [releases page](https://github.com/StarSparkleNova/manatee-file-manager/releases),
+unpack it and run `./manatee`, or copy the bundled icons and
 `manatee.desktop` into `~/.local/share` as described in `install.sh`.
 
 ## Building
