@@ -59,7 +59,7 @@ jobs:
             mkdir -p "dist/$pkg/icons/${size}x${size}/apps"
             cp "assets/icons/manatee-$size.png" "dist/$pkg/icons/${size}x${size}/apps/manatee.png"
           done
-          tar -C dist -czf "$pkg.tar.gz" "$pkg"
+          tar -C dist -czf "dist/$pkg.tar.gz" "$pkg"
 
       - uses: actions/upload-artifact@v4
         with:
