@@ -583,7 +583,7 @@ fn draw_details(
                 ui_state.drop_targets.push(DropTarget {
                     rect: row_rect,
                     path: entry.path.clone(),
-                    kind: crate::app::DropKind::Pane,
+                    kind: crate::app::DropKind::Folder,
                     tab: None,
                 });
                 if response.hovered() {
@@ -820,7 +820,7 @@ fn draw_icons(
                     ui_state.drop_targets.push(DropTarget {
                         rect: cell,
                         path: entry.path.clone(),
-                        kind: crate::app::DropKind::Pane,
+                        kind: crate::app::DropKind::Folder,
                         tab: None,
                     });
                     if response.hovered() {
@@ -886,6 +886,8 @@ fn start_drag(ui: &Ui, pane: &mut Pane, entry: &fsu::Entry, ui_state: &mut UiSta
         .input(|i| i.pointer.interact_pos())
         .unwrap_or_else(|| ui.cursor().center());
     ui_state.drag = Some(DragState { paths, pos });
+    ui_state.hover_key = None;
+    ui_state.hover_fired = false;
 }
 
 fn update_rubber(ui: &Ui, pane: &mut Pane, ui_state: &mut UiState, theme: &Theme) {
@@ -1241,6 +1243,65 @@ pub fn resolve_drag(app: &mut ManateeApp, ctx: &Context) {
             state.pos = pos;
         }
     }
+    // Hover-to-preview: dwelling over a tab or folder navigates there so the
+    // user can drop deeper into the tree.
+    if let Some(pos) = ctx.input(|i| i.pointer.interact_pos()) {
+        let hovered = app
+            .ui
+            .drop_targets
+            .iter()
+            .filter(|target| target.rect.contains(pos))
+            .min_by(|a, b| {
+                let area = |r: Rect| r.width() * r.height();
+                area(a.rect)
+                    .partial_cmp(&area(b.rect))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .cloned();
+        let key = hovered.as_ref().map(|target| {
+            format!("{:?}|{:?}|{:?}", target.kind, target.path, target.tab)
+        });
+        if key != app.ui.hover_key {
+            app.ui.hover_key = key;
+            app.ui.hover_since = std::time::Instant::now();
+            app.ui.hover_fired = false;
+        }
+        if let Some(target) = hovered {
+            if !app.ui.hover_fired
+                && app.ui.hover_since.elapsed() > std::time::Duration::from_millis(650)
+            {
+                app.ui.hover_fired = true;
+                match target.kind {
+                    crate::app::DropKind::Tab => {
+                        if let Some(tab_id) = target.tab {
+                            if let Some(index) =
+                                app.tabs.iter().position(|tab| tab.id == tab_id)
+                            {
+                                app.active_tab = index;
+                                app.session_dirty = true;
+                            }
+                        }
+                    }
+                    crate::app::DropKind::Folder
+                    | crate::app::DropKind::Crumb
+                    | crate::app::DropKind::Sidebar => {
+                        if target.path.is_dir() && !fsu::is_trash_path(&target.path) {
+                            if let Some(pane) = app.active_pane_mut() {
+                                if pane.path != target.path {
+                                    pane.navigate(target.path.clone(), true);
+                                    app.config.touch_recent(&target.path);
+                                    app.config_dirty = true;
+                                    app.session_dirty = true;
+                                }
+                            }
+                        }
+                    }
+                    crate::app::DropKind::Pane => {}
+                }
+            }
+        }
+    }
+
     let released = ctx.input(|i| i.pointer.any_released());
     if !released {
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {

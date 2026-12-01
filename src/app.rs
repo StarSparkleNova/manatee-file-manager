@@ -443,6 +443,7 @@ pub struct DragState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DropKind {
     Pane,
+    Folder,
     Sidebar,
     Tab,
     Crumb,
@@ -480,6 +481,10 @@ pub struct UiState {
     pub typeahead: String,
     pub typeahead_at: Instant,
     pub hovered_drop: Option<Rect>,
+    /// Hover-to-preview state while dragging.
+    pub hover_key: Option<String>,
+    pub hover_since: Instant,
+    pub hover_fired: bool,
 }
 
 impl Default for UiState {
@@ -498,6 +503,9 @@ impl Default for UiState {
             typeahead: String::new(),
             typeahead_at: Instant::now(),
             hovered_drop: None,
+            hover_key: None,
+            hover_since: Instant::now(),
+            hover_fired: false,
         }
     }
 }

@@ -56,6 +56,9 @@ was written from scratch.
 - **Remote locations** through GVfs (`sftp://`, `smb://`, `ftp://`, `dav://`).
 - **Mount management** — removable devices appear in the sidebar and can be
   ejected from their context menu.
+- **Drag & drop everywhere** — move or copy between panes, tabs, breadcrumbs,
+  places, bookmarks, devices and recent folders. Hover over a tab or folder
+  while dragging to spring-load it open.
 - **Ergonomic layout** — resizable sidebar, information and split panes that
   remember their widths, a tab strip that scrolls instead of overflowing, and an
   information panel that steps aside on narrow windows.
