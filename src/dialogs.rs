@@ -1201,7 +1201,9 @@ fn properties_ui(
             }
         }
         ui.label(
-            RichText::new(fsu::permissions_string(&std::fs::metadata(&props.paths[0]).unwrap_or_else(|_| std::fs::metadata("/").unwrap())))
+            RichText::new(fsu::permissions_string(&std::fs::metadata(&props.paths[0]).unwrap_or_else(|_| {
+                    std::fs::metadata("/").unwrap_or_else(|_| std::fs::metadata(".").unwrap())
+                })))
                 .monospace()
                 .size(11.0)
                 .color(theme.dim),
@@ -1313,7 +1315,7 @@ fn batch_preview(batch: &BatchRenameDialog) -> Vec<(PathBuf, PathBuf)> {
             let digits = batch.digits.max(1);
             new_name.push_str(&format!(
                 " {:0width$}",
-                batch.start + index as u32,
+                batch.start.saturating_add(index as u32),
                 width = digits
             ));
         }
@@ -1400,14 +1402,13 @@ fn batch_rename_ui(
                         ),
                     );
                     ui.label(RichText::new("→").size(11.0).color(theme.faint));
-                    ui.label(
-                        RichText::new(
-                            new.file_name()
-                                .map(|n| n.to_string_lossy().into_owned())
-                                .unwrap_or_default(),
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(new.display().to_string())
+                                .size(11.0)
+                                .color(if old == new { theme.faint } else { theme.text }),
                         )
-                        .size(11.0)
-                        .color(if old == new { theme.faint } else { theme.text }),
+                        .wrap(),
                     );
                 });
             }
@@ -1451,6 +1452,11 @@ fn apply_batch(
     batch: &BatchRenameDialog,
     pairs: &[(PathBuf, PathBuf)],
 ) -> Result<Vec<(PathBuf, PathBuf)>, String> {
+    for field in [&batch.find, &batch.replace, &batch.prefix, &batch.suffix] {
+        if field.contains('/') || field.contains("\0") {
+            return Err("Names cannot contain “/”".to_string());
+        }
+    }
     let sources: std::collections::HashSet<&PathBuf> =
         pairs.iter().map(|(old, _)| old).collect();
     let mut targets = std::collections::HashSet::new();

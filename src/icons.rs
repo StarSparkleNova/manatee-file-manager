@@ -263,7 +263,7 @@ impl Thumbnails {
                 .name("manatee-thumb".into())
                 .spawn(move || loop {
                     let request = {
-                        let guard = rx.lock().unwrap();
+                        let guard = rx.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                         guard.recv()
                     };
                     let Ok(request) = request else { break };

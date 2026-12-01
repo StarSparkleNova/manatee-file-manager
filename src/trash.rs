@@ -144,10 +144,17 @@ pub fn list_entries() -> Vec<Entry> {
 }
 
 pub fn count() -> usize {
+    // Only count entries whose stored file still exists, so the badge matches
+    // what list() actually shows.
     fs::read_dir(info_dir())
         .map(|rd| {
             rd.flatten()
                 .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("trashinfo"))
+                .filter(|e| {
+                    let path = e.path();
+                    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+                    fsu::path_exists(&files_dir().join(stem))
+                })
                 .count()
         })
         .unwrap_or(0)
@@ -224,10 +231,24 @@ fn unique_trash_path(name: &str) -> PathBuf {
 }
 
 pub fn restore(item: &TrashItem) -> io::Result<PathBuf> {
+    // A .trashinfo file is just text; validate the recorded path before using
+    // it so a tampered entry cannot redirect a restore somewhere unexpected.
+    if !item.original.is_absolute() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "trash entry has a non-absolute original path",
+        ));
+    }
     let parent = item
         .original
         .parent()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid original path"))?;
+    if parent == Path::new("/") {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "refusing to restore into the filesystem root",
+        ));
+    }
     fs::create_dir_all(parent)?;
     let dest = if fsu::path_exists(&item.original) {
         let name = item.name();

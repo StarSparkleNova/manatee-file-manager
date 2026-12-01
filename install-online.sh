@@ -19,8 +19,13 @@ case "$(uname -m)" in
 esac
 
 if [ -z "$VERSION" ]; then
-    VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" \
-        | grep -m1 '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/')"
+    LATEST="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" || true)"
+    if command -v python3 >/dev/null 2>&1; then
+        VERSION="$(printf '%s' "$LATEST" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tag_name",""))' 2>/dev/null || true)"
+    fi
+    if [ -z "$VERSION" ]; then
+        VERSION="$(printf '%s' "$LATEST" | grep -m1 '"tag_name"' | sed -E 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
+    fi
 fi
 if [ -z "$VERSION" ]; then
     echo "error: could not determine the latest release" >&2

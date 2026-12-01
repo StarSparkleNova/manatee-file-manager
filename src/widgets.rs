@@ -375,9 +375,24 @@ pub fn section_label(ui: &mut Ui, text: &str, color: Color32) {
     ui.add_space(1.0);
 }
 
+type ElideKey = (String, u32, u32);
+
+fn elide_cache() -> &'static std::sync::Mutex<std::collections::HashMap<ElideKey, String>> {
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<ElideKey, String>>,
+    > = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
 pub fn elide(ui: &Ui, text: &str, font: &FontId, max_width: f32) -> String {
     if max_width <= 0.0 {
         return String::new();
+    }
+    let key = (text.to_string(), font.size as u32, max_width.to_bits());
+    if let Ok(cache) = elide_cache().lock() {
+        if let Some(hit) = cache.get(&key) {
+            return hit.clone();
+        }
     }
     let width = |s: &str| {
         ui.fonts(|f| {
@@ -408,6 +423,12 @@ pub fn elide(ui: &Ui, text: &str, font: &FontId, max_width: f32) -> String {
     }
     let mut out: String = chars[..low].iter().collect();
     out.push_str(ellipsis);
+    if let Ok(mut cache) = elide_cache().lock() {
+        if cache.len() > 8192 {
+            cache.clear();
+        }
+        cache.insert(key, out.clone());
+    }
     out
 }
 

@@ -55,10 +55,22 @@ pub struct Pane {
     pub dir_mtime: Option<SystemTime>,
     pub last_poll: Instant,
     pub icon_size: f32,
+    pub folders_first: bool,
     pub columns: usize,
     pub content_rect: Rect,
     pub item_rects: Vec<(Rect, PathBuf)>,
     pub last_click: Option<(PathBuf, Instant)>,
+    vis_cache: std::cell::RefCell<(VisKey, Vec<usize>)>,
+}
+
+#[derive(Clone, PartialEq)]
+struct VisKey {
+    filter: String,
+    has_search: bool,
+    search_done: bool,
+    entries: usize,
+    results: usize,
+    hidden: bool,
 }
 
 impl Pane {
@@ -85,10 +97,22 @@ impl Pane {
             dir_mtime: None,
             last_poll: Instant::now(),
             icon_size,
+            folders_first: true,
             columns: 1,
             content_rect: Rect::NOTHING,
             item_rects: Vec::new(),
             last_click: None,
+            vis_cache: std::cell::RefCell::new((
+                VisKey {
+                    filter: String::new(),
+                    has_search: false,
+                    search_done: false,
+                    entries: 0,
+                    results: 0,
+                    hidden: false,
+                },
+                Vec::new(),
+            )),
         };
         pane.history.push(pane.path.clone());
         pane.load();
@@ -99,7 +123,7 @@ impl Pane {
         self.error = None;
         match fsu::read_dir(&self.path) {
             Ok(mut entries) => {
-                fsu::sort_entries(&mut entries, self.sort, self.ascending, true);
+                fsu::sort_entries(&mut entries, self.sort, self.ascending, self.folders_first);
                 self.entries = entries;
                 let existing: HashSet<PathBuf> = self.entries.iter().map(|e| e.path.clone()).collect();
                 self.selected.retain(|p| existing.contains(p));
@@ -206,8 +230,22 @@ impl Pane {
     }
 
     pub fn visible_indices(&self, show_hidden: bool) -> Vec<usize> {
+        let key = VisKey {
+            filter: self.filter.clone(),
+            has_search: self.search.is_some(),
+            search_done: self.search.as_ref().map(|s| s.done).unwrap_or(false),
+            entries: self.entries.len(),
+            results: self.search.as_ref().map(|s| s.results.len()).unwrap_or(0),
+            hidden: show_hidden,
+        };
+        {
+            let cached = self.vis_cache.borrow();
+            if cached.0 == key {
+                return cached.1.clone();
+            }
+        }
         let displayed = self.displayed();
-        displayed
+        let visible: Vec<usize> = displayed
             .iter()
             .enumerate()
             .filter(|(_, entry)| show_hidden || !entry.hidden)
@@ -215,7 +253,9 @@ impl Pane {
                 self.search.is_some() || search::quick_filter_matches(&entry.name, &self.filter)
             })
             .map(|(index, _)| index)
-            .collect()
+            .collect();
+        *self.vis_cache.borrow_mut() = (key, visible.clone());
+        visible
     }
 
     pub fn selected_entries(&self) -> Vec<Entry> {
@@ -380,7 +420,7 @@ impl Pane {
             if done {
                 session.done = true;
                 if session.error.is_none() {
-                    fsu::sort_entries(&mut session.results, sort, ascending, true);
+                    fsu::sort_entries(&mut session.results, sort, ascending, self.folders_first);
                 }
             }
         }
@@ -406,7 +446,7 @@ pub struct Tab {
 
 impl Tab {
     pub fn active_pane(&self) -> &Pane {
-        &self.panes[self.active.min(self.panes.len() - 1)]
+        &self.panes[self.active.min(self.panes.len().saturating_sub(1))]
     }
 
     pub fn title(&self) -> String {
@@ -988,6 +1028,17 @@ impl ManateeApp {
         self.ui.hovered_drop = None;
         self.icons.thumbs.poll(ctx);
 
+        // Keep the "folders first" preference in sync with every pane.
+        let folders_first = self.config.folders_first;
+        for tab in &mut self.tabs {
+            for pane in &mut tab.panes {
+                if pane.folders_first != folders_first {
+                    pane.folders_first = folders_first;
+                    pane.load();
+                }
+            }
+        }
+
         for event in ctx.input(|i| i.raw.events.clone()) {
             if let Event::Paste(text) = event {
                 self.ui.clipboard_text = Some(text);
@@ -1002,7 +1053,11 @@ impl ManateeApp {
 
         let finished = self.ops.poll();
         if !finished.is_empty() {
+            let mut fs_changed = false;
             for job in finished {
+                if job.mutates {
+                    fs_changed = true;
+                }
                 if let Some(undo) = job.undo {
                     self.undo.push(undo);
                 }
@@ -1035,9 +1090,11 @@ impl ManateeApp {
                     }
                 }
             }
-            self.refresh_all_panes();
+            if fs_changed {
+                self.refresh_all_panes();
+                self.icons.thumbs.clear();
+            }
             self.trash_count = trash::count();
-            self.icons.thumbs.clear();
             self.session_dirty = true;
         }
 
@@ -1156,7 +1213,6 @@ impl ManateeApp {
             .tabs
             .iter()
             .map(|tab| tab.active_pane().path.clone())
-            .filter(|path| !fsu::is_trash_path(path))
             .collect();
         if self.config.last_tabs.is_empty() {
             self.config.last_tabs.push(dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")));
@@ -1192,7 +1248,7 @@ impl ManateeApp {
         if self.ui.path_edit.is_some() {
             return;
         }
-        if ctx.memory(|m| m.focused().is_some()) {
+        if self.ui.show_search && ctx.memory(|m| m.focused().is_some()) {
             return;
         }
         if self.ui.drag.is_some() {
@@ -1812,9 +1868,10 @@ impl ManateeApp {
                     }
                     let sort = pane.sort;
                     let ascending = pane.ascending;
-                    fsu::sort_entries(&mut pane.entries, sort, ascending, true);
+                    let folders_first = pane.folders_first;
+                    fsu::sort_entries(&mut pane.entries, sort, ascending, folders_first);
                     if let Some(search) = &mut pane.search {
-                        fsu::sort_entries(&mut search.results, sort, ascending, true);
+                        fsu::sort_entries(&mut search.results, sort, ascending, folders_first);
                     }
                     self.config.sort = sort;
                     self.config.ascending = ascending;
@@ -1826,9 +1883,10 @@ impl ManateeApp {
                     pane.ascending = !pane.ascending;
                     let sort = pane.sort;
                     let ascending = pane.ascending;
-                    fsu::sort_entries(&mut pane.entries, sort, ascending, true);
+                    let folders_first = pane.folders_first;
+                    fsu::sort_entries(&mut pane.entries, sort, ascending, folders_first);
                     if let Some(search) = &mut pane.search {
-                        fsu::sort_entries(&mut search.results, sort, ascending, true);
+                        fsu::sort_entries(&mut search.results, sort, ascending, folders_first);
                     }
                     self.config.ascending = ascending;
                 }
@@ -2024,6 +2082,11 @@ impl ManateeApp {
                     return;
                 }
                 sources.retain(|source| source.parent() != Some(dest.as_path()) || !cut);
+                let before = sources.len();
+                sources.retain(|source| !dest.starts_with(source));
+                if sources.len() != before {
+                    self.ui.toast("Cannot paste a folder into itself", ToastKind::Error);
+                }
                 if sources.is_empty() {
                     return;
                 }
@@ -2183,6 +2246,11 @@ impl ManateeApp {
                     return;
                 }
                 sources.retain(|source| source.parent() != Some(dest.as_path()) || !cut);
+                let before = sources.len();
+                sources.retain(|source| !dest.starts_with(source));
+                if sources.len() != before {
+                    self.ui.toast("Cannot paste a folder into itself", ToastKind::Error);
+                }
                 if sources.is_empty() {
                     return;
                 }
@@ -2522,7 +2590,7 @@ impl ManateeApp {
                 let digits = dialog.digits.max(1);
                 new_name.push_str(&format!(
                     " {:0width$}",
-                    dialog.start + index as u32,
+                    dialog.start.saturating_add(index as u32),
                     width = digits
                 ));
             }

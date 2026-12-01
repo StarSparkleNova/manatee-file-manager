@@ -594,7 +594,7 @@ fn draw_details(
                     }
                 }
             }
-            if response.middle_clicked() && !pane.is_trash() {
+            if response.middle_clicked() && entry.is_dir && !pane.is_trash() {
                 pending.push(Action::OpenInNewTab(entry.path.clone()));
             }
 
@@ -837,7 +837,7 @@ fn draw_icons(
                         }
                     }
                 }
-                if response.middle_clicked() && !pane.is_trash() {
+                if response.middle_clicked() && entry.is_dir && !pane.is_trash() {
                     pending.push(Action::OpenInNewTab(entry.path.clone()));
                 }
                 if response.drag_started() && !pane.is_trash() {
@@ -947,7 +947,7 @@ fn update_rubber(ui: &Ui, pane: &mut Pane, ui_state: &mut UiState, theme: &Theme
         return;
     }
 
-    if pressed && pane.search.is_none() {
+    if pressed {
         if let Some(pos) = pointer {
             if pane.content_rect.contains(pos)
                 && pos.x < pane.content_rect.right() - 14.0

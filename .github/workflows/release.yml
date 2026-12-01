@@ -78,9 +78,25 @@ jobs:
           name: manatee-source
           path: manatee-source.tar.gz
 
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libxkbcommon-dev libwayland-dev libx11-dev \
+            libgl1-mesa-dev libegl1-mesa-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --all-targets
+
   release:
     name: Publish release
-    needs: [build, source]
+    needs: [build, source, test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

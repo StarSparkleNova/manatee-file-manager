@@ -60,6 +60,8 @@ pub struct JobShared {
     pub result_text: Option<String>,
     pub result_bytes: Option<u64>,
     pub result_paths: Vec<PathBuf>,
+    /// True when the job changes the file system (so views must refresh).
+    pub mutates: bool,
 }
 
 impl JobShared {
@@ -79,6 +81,7 @@ impl JobShared {
             result_text: None,
             result_bytes: None,
             result_paths: Vec::new(),
+            mutates: false,
         }))
     }
 
@@ -109,6 +112,7 @@ pub struct FinishedJob {
     pub undo: Option<UndoEntry>,
     pub result_text: Option<String>,
     pub result_paths: Vec<PathBuf>,
+    pub mutates: bool,
 }
 
 #[derive(Default)]
@@ -141,6 +145,7 @@ impl Ops {
                     undo: shared.undo.take(),
                     result_text: shared.result_text.clone(),
                     result_paths: shared.result_paths.clone(),
+                    mutates: shared.mutates,
                 });
             }
         }
@@ -156,6 +161,22 @@ impl Ops {
         F: FnOnce(Arc<Mutex<JobShared>>) + Send + 'static,
     {
         let shared = JobShared::new(title);
+        if matches!(
+            title,
+            "Copying"
+                | "Moving"
+                | "Deleting"
+                | "Moving to Trash"
+                | "Restoring from Trash"
+                | "Deleting from Trash"
+                | "Emptying Trash"
+                | "Compressing"
+                | "Extracting"
+        ) {
+            if let Ok(mut state) = shared.lock() {
+                state.mutates = true;
+            }
+        }
         self.spawn_with(shared, work);
     }
 
@@ -164,7 +185,7 @@ impl Ops {
         F: FnOnce(Arc<Mutex<JobShared>>) + Send + 'static,
     {
         let thread_shared = shared.clone();
-        let _ = thread::Builder::new()
+        let spawned = thread::Builder::new()
             .name("manatee-op".into())
             .spawn(move || {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -180,6 +201,12 @@ impl Ops {
                     state.finished = true;
                 }
             });
+        if spawned.is_err() {
+            if let Ok(mut state) = shared.lock() {
+                state.error = Some("Could not start the operation.".to_string());
+                state.finished = true;
+            }
+        }
         self.jobs.push(Job {
             shared,
             notified: false,
@@ -426,10 +453,53 @@ impl Ops {
         });
     }
 
+    /// Reject archives that contain absolute paths or `..` members (zip-slip).
+    fn check_archive_members(archive: &Path) -> Result<(), String> {
+        let lower = archive
+            .file_name()
+            .map(|n| n.to_string_lossy().to_ascii_lowercase())
+            .unwrap_or_default();
+        let output = if lower.ends_with(".zip") {
+            Command::new("unzip").arg("-Z1").arg(archive).output()
+        } else if lower.ends_with(".7z") || lower.ends_with(".rar") {
+            Command::new("7z").arg("l").arg("-ba").arg(archive).output()
+        } else {
+            Command::new("tar").arg("-tf").arg(archive).output()
+        };
+        let output = match output {
+            Ok(output) => output,
+            Err(err) => return Err(format!("could not list archive: {err}")),
+        };
+        if !output.status.success() {
+            return Err("could not read the archive contents".to_string());
+        }
+        for line in String::from_utf8_lossy(&output.stdout).lines() {
+            let name = line.trim();
+            if name.is_empty() {
+                continue;
+            }
+            let path = Path::new(name);
+            let unsafe_member = path.is_absolute()
+                || name.starts_with('/')
+                || path
+                    .components()
+                    .any(|c| matches!(c, std::path::Component::ParentDir));
+            if unsafe_member {
+                return Err(format!("unsafe archive member: {name}"));
+            }
+        }
+        Ok(())
+    }
+
     /// Extract an archive into the given destination directory.
     pub fn extract(&mut self, archive: PathBuf, dest: PathBuf) {
         self.spawn("Extracting", move |shared| {
             set_detail(&shared, &archive);
+            if let Err(err) = Self::check_archive_members(&archive) {
+                let mut state = lock(&shared);
+                state.error = Some(err);
+                return;
+            }
             let lower = archive
                 .file_name()
                 .map(|n| n.to_string_lossy().to_ascii_lowercase())
@@ -490,6 +560,11 @@ impl Ops {
                 return;
             }
             set_detail(&shared, &archive);
+            if let Err(err) = Self::check_archive_members(&archive) {
+                let mut state = lock(&shared);
+                state.error = Some(err);
+                return;
+            }
             let lower = archive
                 .file_name()
                 .map(|n| n.to_string_lossy().to_ascii_lowercase())

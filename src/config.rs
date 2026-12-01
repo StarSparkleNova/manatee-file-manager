@@ -153,8 +153,8 @@ impl Config {
         self.info_width = self.info_width.clamp(220.0, 520.0);
         self.icon_size = self.icon_size.clamp(24.0, 128.0);
         self.split_ratio = self.split_ratio.clamp(0.18, 0.82);
-        self.window[0] = self.window[0].clamp(640.0, 10000.0);
-        self.window[1] = self.window[1].clamp(400.0, 10000.0);
+        self.window[0] = self.window[0].clamp(720.0, 10000.0);
+        self.window[1] = self.window[1].clamp(460.0, 10000.0);
         self.last_tabs.retain(|p| p.is_dir());
         if self.last_tabs.is_empty() {
             self.last_tabs.push(dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")));

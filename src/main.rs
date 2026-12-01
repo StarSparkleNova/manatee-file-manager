@@ -78,8 +78,10 @@ fn app_icon() -> Option<egui::IconData> {
 }
 
 fn main() -> eframe::Result<()> {
+    // Restore the window geometry saved by the previous session.
+    let saved = config::Config::load().window;
     let mut viewport = egui::ViewportBuilder::default()
-        .with_inner_size([1180.0, 760.0])
+        .with_inner_size([saved[0].max(720.0), saved[1].max(460.0)])
         .with_min_inner_size([720.0, 460.0])
         .with_title("Manatee File Manager")
         .with_app_id("manatee");

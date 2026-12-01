@@ -212,14 +212,23 @@ fn spawn_detached(program: &str, args: &[&std::ffi::OsStr]) -> io::Result<()> {
 }
 
 fn spawn_detached_os(program: &str, args: &[std::ffi::OsString]) -> io::Result<()> {
-    let mut child = Command::new(program)
-        .args(args)
+    let mut cmd = Command::new(program);
+    cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()?;
-    std::thread::spawn(move || {
-        let _ = child.wait();
-    });
+        .stderr(Stdio::null());
+    // Start the child in its own session so it survives the app and is reaped
+    // by init rather than needing a waiter thread per launch.
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        unsafe {
+            cmd.pre_exec(|| {
+                libc::setsid();
+                Ok(())
+            });
+        }
+    }
+    cmd.spawn()?;
     Ok(())
 }

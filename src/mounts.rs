@@ -160,22 +160,24 @@ fn is_pseudo(fstype: &str) -> bool {
 }
 
 fn unescape(input: &str) -> String {
+    // Mount points are byte strings with octal escapes; decode to bytes first
+    // so non-ASCII UTF-8 paths are not mangled.
     let bytes = input.as_bytes();
-    let mut out = String::with_capacity(input.len());
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'\\' && i + 3 < bytes.len() {
             let octal = &input[i + 1..i + 4];
             if let Ok(value) = u8::from_str_radix(octal, 8) {
-                out.push(value as char);
+                out.push(value);
                 i += 4;
                 continue;
             }
         }
-        out.push(bytes[i] as char);
+        out.push(bytes[i]);
         i += 1;
     }
-    out
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 fn gvfs_label(mountpoint: &str) -> String {
