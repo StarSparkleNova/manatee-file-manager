@@ -1,5 +1,7 @@
 # Manatee File Manager
 
+[![CI](https://github.com/StarSparkleNova/manatee-file-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/StarSparkleNova/manatee-file-manager/actions/workflows/ci.yml)
+
 A fast, native-feeling file manager for the Linux desktop, written in Rust with
 [egui/eframe](https://github.com/emilk/egui). Every line of code in this project
 was written from scratch.
