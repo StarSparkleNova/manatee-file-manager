@@ -26,7 +26,9 @@ pub fn list() -> Vec<Mount> {
     for line in text.lines() {
         let mut parts = line.split_whitespace();
         let Some(device) = parts.next() else { continue };
-        let Some(mountpoint) = parts.next() else { continue };
+        let Some(mountpoint) = parts.next() else {
+            continue;
+        };
         let Some(fstype) = parts.next() else { continue };
         let mountpoint = unescape(mountpoint);
         let path = PathBuf::from(&mountpoint);
@@ -211,7 +213,9 @@ pub fn eject(mount: &Mount) -> std::io::Result<String> {
             ))
         }
     } else if mount.network {
-        let output = Command::new("gio").args(["mount", "-u", &mount.path.to_string_lossy()]).output()?;
+        let output = Command::new("gio")
+            .args(["mount", "-u", &mount.path.to_string_lossy()])
+            .output()?;
         if output.status.success() {
             Ok(format!("Disconnected {}", mount.label))
         } else {

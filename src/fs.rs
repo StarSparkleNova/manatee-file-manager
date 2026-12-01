@@ -125,7 +125,9 @@ pub fn read_dir(path: &Path) -> io::Result<Vec<Entry>> {
 
 #[allow(dead_code)]
 pub fn entry_count(path: &Path) -> usize {
-    fs::read_dir(path).map(|rd| rd.flatten().count()).unwrap_or(0)
+    fs::read_dir(path)
+        .map(|rd| rd.flatten().count())
+        .unwrap_or(0)
 }
 
 pub fn path_exists(path: &Path) -> bool {
@@ -304,7 +306,13 @@ pub fn owner_name(meta: &Metadata) -> String {
         let mut pwd: libc::passwd = std::mem::zeroed();
         let mut buf = vec![0 as libc::c_char; 4096];
         let mut result: *mut libc::passwd = std::ptr::null_mut();
-        let rc = libc::getpwuid_r(meta.uid(), &mut pwd, buf.as_mut_ptr(), buf.len(), &mut result);
+        let rc = libc::getpwuid_r(
+            meta.uid(),
+            &mut pwd,
+            buf.as_mut_ptr(),
+            buf.len(),
+            &mut result,
+        );
         if rc == 0 && !result.is_null() && !pwd.pw_name.is_null() {
             return std::ffi::CStr::from_ptr(pwd.pw_name)
                 .to_string_lossy()
@@ -319,7 +327,13 @@ pub fn group_name(meta: &Metadata) -> String {
         let mut grp: libc::group = std::mem::zeroed();
         let mut buf = vec![0 as libc::c_char; 4096];
         let mut result: *mut libc::group = std::ptr::null_mut();
-        let rc = libc::getgrgid_r(meta.gid(), &mut grp, buf.as_mut_ptr(), buf.len(), &mut result);
+        let rc = libc::getgrgid_r(
+            meta.gid(),
+            &mut grp,
+            buf.as_mut_ptr(),
+            buf.len(),
+            &mut result,
+        );
         if rc == 0 && !result.is_null() && !grp.gr_name.is_null() {
             return std::ffi::CStr::from_ptr(grp.gr_name)
                 .to_string_lossy()
@@ -336,11 +350,61 @@ pub fn is_text_file(path: &Path) -> bool {
         .unwrap_or("")
         .to_ascii_lowercase();
     const TEXT_EXTS: &[&str] = &[
-        "txt", "md", "markdown", "rs", "py", "js", "jsx", "ts", "tsx", "c", "h", "cpp", "hpp",
-        "cc", "java", "kt", "go", "rb", "php", "sh", "bash", "zsh", "fish", "css", "scss",
-        "html", "htm", "xml", "json", "jsonc", "toml", "yaml", "yml", "ini", "conf", "cfg",
-        "log", "csv", "tsv", "sql", "svg", "desktop", "service", "gitignore", "dockerfile",
-        "makefile", "cmake", "lua", "vim", "el", "tex", "org", "nfo", "diff", "patch",
+        "txt",
+        "md",
+        "markdown",
+        "rs",
+        "py",
+        "js",
+        "jsx",
+        "ts",
+        "tsx",
+        "c",
+        "h",
+        "cpp",
+        "hpp",
+        "cc",
+        "java",
+        "kt",
+        "go",
+        "rb",
+        "php",
+        "sh",
+        "bash",
+        "zsh",
+        "fish",
+        "css",
+        "scss",
+        "html",
+        "htm",
+        "xml",
+        "json",
+        "jsonc",
+        "toml",
+        "yaml",
+        "yml",
+        "ini",
+        "conf",
+        "cfg",
+        "log",
+        "csv",
+        "tsv",
+        "sql",
+        "svg",
+        "desktop",
+        "service",
+        "gitignore",
+        "dockerfile",
+        "makefile",
+        "cmake",
+        "lua",
+        "vim",
+        "el",
+        "tex",
+        "org",
+        "nfo",
+        "diff",
+        "patch",
     ];
     if TEXT_EXTS.contains(&ext.as_str()) {
         return true;
@@ -387,7 +451,12 @@ pub fn read_text_preview(path: &Path, max_chars: usize) -> Option<String> {
     Some(out)
 }
 
-pub fn sort_entries(entries: &mut [Entry], key: crate::config::SortKey, ascending: bool, folders_first: bool) {
+pub fn sort_entries(
+    entries: &mut [Entry],
+    key: crate::config::SortKey,
+    ascending: bool,
+    folders_first: bool,
+) {
     use crate::config::SortKey;
     entries.sort_by(|a, b| {
         if folders_first && a.is_dir != b.is_dir {
@@ -483,12 +552,10 @@ pub fn path_title(path: &Path) -> String {
 
 /// Extensions that can hold a runnable program or script.
 const EXECUTABLE_EXTENSIONS: &[&str] = &[
-    "sh", "bash", "zsh", "fish", "ksh", "csh", "tcsh", "dash", "ash",
-    "py", "pyw", "pyi", "pl", "pm", "pod", "rb", "ru", "js", "mjs", "cjs",
-    "lua", "php", "php3", "php4", "php5", "phps", "tcl", "exp", "itcl",
-    "awk", "sed", "run", "bin", "out", "appimage", "app", "elf", "exe",
-    "com", "scr", "jar", "war", "groovy", "gradle", "swift", "dart",
-    "ps1", "psm1", "bat", "cmd",
+    "sh", "bash", "zsh", "fish", "ksh", "csh", "tcsh", "dash", "ash", "py", "pyw", "pyi", "pl",
+    "pm", "pod", "rb", "ru", "js", "mjs", "cjs", "lua", "php", "php3", "php4", "php5", "phps",
+    "tcl", "exp", "itcl", "awk", "sed", "run", "bin", "out", "appimage", "app", "elf", "exe",
+    "com", "scr", "jar", "war", "groovy", "gradle", "swift", "dart", "ps1", "psm1", "bat", "cmd",
 ];
 
 /// Whether a file is the kind of thing that can be marked executable.
@@ -643,8 +710,7 @@ fn type_name_for(path: &Path, name: &str, is_dir: bool, is_symlink: bool, is_exe
     if lower == "dockerfile" {
         return "Dockerfile".to_string();
     }
-    if lower.starts_with("readme") || lower.starts_with("license") || lower.starts_with("copying")
-    {
+    if lower.starts_with("readme") || lower.starts_with("license") || lower.starts_with("copying") {
         return "Plain text document".to_string();
     }
 
@@ -740,8 +806,14 @@ fn special_folder_icon(path: &Path) -> Option<&'static str> {
         ("folder-pictures", dirs::picture_dir()),
         ("folder-music", dirs::audio_dir()),
         ("folder-videos", dirs::video_dir()),
-        ("folder-templates", dirs::home_dir().map(|h| h.join("Templates"))),
-        ("folder-publicshare", dirs::home_dir().map(|h| h.join("Public"))),
+        (
+            "folder-templates",
+            dirs::home_dir().map(|h| h.join("Templates")),
+        ),
+        (
+            "folder-publicshare",
+            dirs::home_dir().map(|h| h.join("Public")),
+        ),
     ];
     for (icon, candidate) in checks {
         if let Some(candidate) = candidate {

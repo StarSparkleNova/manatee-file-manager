@@ -2,7 +2,7 @@
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -363,7 +363,11 @@ impl Ops {
     pub fn checksum(&mut self, path: PathBuf, algorithm: &'static str) -> Arc<Mutex<JobShared>> {
         let handle = JobShared::new("Calculating checksum");
         self.spawn_with(handle.clone(), move |shared| {
-            let program = if algorithm == "MD5" { "md5sum" } else { "sha256sum" };
+            let program = if algorithm == "MD5" {
+                "md5sum"
+            } else {
+                "sha256sum"
+            };
             set_detail(&shared, &path);
             let output = Command::new(program)
                 .arg(&path)
@@ -418,7 +422,10 @@ impl Ops {
             let result = match format {
                 ArchiveFormat::Zip => {
                     let mut cmd = Command::new("zip");
-                    cmd.arg("-r").arg(&archive).args(&relatives).current_dir(&common);
+                    cmd.arg("-r")
+                        .arg(&archive)
+                        .args(&relatives)
+                        .current_dir(&common);
                     run_status(cmd)
                 }
                 ArchiveFormat::TarGz | ArchiveFormat::TarXz => {
@@ -429,7 +436,11 @@ impl Ops {
                     } else {
                         cmd.arg("-J");
                     }
-                    cmd.arg("-f").arg(&archive).arg("-C").arg(&common).args(&relatives);
+                    cmd.arg("-f")
+                        .arg(&archive)
+                        .arg("-C")
+                        .arg(&common)
+                        .args(&relatives);
                     run_status(cmd)
                 }
             };
@@ -510,7 +521,10 @@ impl Ops {
                 cmd
             } else if lower.ends_with(".7z") || lower.ends_with(".rar") {
                 let mut cmd = Command::new("7z");
-                cmd.arg("x").arg("-y").arg(format!("-o{}", dest.display())).arg(&archive);
+                cmd.arg("x")
+                    .arg("-y")
+                    .arg(format!("-o{}", dest.display()))
+                    .arg(&archive);
                 cmd
             } else if lower.ends_with(".tar")
                 || lower.ends_with(".tar.gz")
@@ -525,16 +539,24 @@ impl Ops {
                 cmd
             } else {
                 let mut cmd = Command::new("7z");
-                cmd.arg("x").arg("-y").arg(format!("-o{}", dest.display())).arg(&archive);
+                cmd.arg("x")
+                    .arg("-y")
+                    .arg(format!("-o{}", dest.display()))
+                    .arg(&archive);
                 cmd
             };
-            cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+            cmd.stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped());
             match cmd.output() {
                 Ok(output) if output.status.success() => {
                     let mut state = lock(&shared);
                     state.result_text = Some(format!(
                         "Extracted {}",
-                        archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+                        archive
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default()
                     ));
                 }
                 Ok(output) => {
@@ -575,7 +597,10 @@ impl Ops {
                 cmd
             } else if lower.ends_with(".7z") || lower.ends_with(".rar") {
                 let mut cmd = Command::new("7z");
-                cmd.arg("x").arg("-y").arg(format!("-o{}", folder.display())).arg(&archive);
+                cmd.arg("x")
+                    .arg("-y")
+                    .arg(format!("-o{}", folder.display()))
+                    .arg(&archive);
                 cmd
             } else if lower.ends_with(".tar")
                 || lower.ends_with(".tar.gz")
@@ -590,16 +615,24 @@ impl Ops {
                 cmd
             } else {
                 let mut cmd = Command::new("7z");
-                cmd.arg("x").arg("-y").arg(format!("-o{}", folder.display())).arg(&archive);
+                cmd.arg("x")
+                    .arg("-y")
+                    .arg(format!("-o{}", folder.display()))
+                    .arg(&archive);
                 cmd
             };
-            cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+            cmd.stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped());
             match cmd.output() {
                 Ok(output) if output.status.success() => {
                     let mut state = lock(&shared);
                     state.result_text = Some(format!(
                         "Extracted {} to {}",
-                        archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                        archive
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
                         folder.display()
                     ));
                     state.result_paths = vec![folder];
@@ -815,7 +848,10 @@ fn copy_tree(
             let child_dst = dst_buf.join(child.file_name());
             copy_tree(&child.path(), &child_dst, policy, shared)?;
         }
-        let _ = fs::set_permissions(&dst_buf, fs::Permissions::from_mode(meta.permissions().mode()));
+        let _ = fs::set_permissions(
+            &dst_buf,
+            fs::Permissions::from_mode(meta.permissions().mode()),
+        );
         let _ = fsu::copy_times(src, &dst_buf, false);
         bump_items(shared, 1);
         return Ok(());
@@ -838,7 +874,10 @@ fn copy_tree(
         bump_bytes(shared, n as u64);
     }
     drop(output);
-    let _ = fs::set_permissions(&dst_buf, fs::Permissions::from_mode(meta.permissions().mode()));
+    let _ = fs::set_permissions(
+        &dst_buf,
+        fs::Permissions::from_mode(meta.permissions().mode()),
+    );
     let _ = fsu::copy_times(src, &dst_buf, false);
     bump_items(shared, 1);
     Ok(())
@@ -878,7 +917,9 @@ fn common_ancestor(paths: &[PathBuf]) -> Option<PathBuf> {
 }
 
 fn run_status(mut cmd: Command) -> Result<(), String> {
-    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
     match cmd.output() {
         Ok(output) if output.status.success() => Ok(()),
         Ok(output) => {
@@ -894,7 +935,9 @@ fn run_status(mut cmd: Command) -> Result<(), String> {
 }
 
 fn lock(shared: &Arc<Mutex<JobShared>>) -> std::sync::MutexGuard<'_, JobShared> {
-    shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    shared
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn cancelled(shared: &Arc<Mutex<JobShared>>) -> bool {

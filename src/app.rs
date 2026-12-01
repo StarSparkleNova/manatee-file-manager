@@ -74,7 +74,14 @@ struct VisKey {
 }
 
 impl Pane {
-    pub fn new(id: u64, path: PathBuf, view: ViewMode, sort: SortKey, ascending: bool, icon_size: f32) -> Self {
+    pub fn new(
+        id: u64,
+        path: PathBuf,
+        view: ViewMode,
+        sort: SortKey,
+        ascending: bool,
+        icon_size: f32,
+    ) -> Self {
         let mut pane = Self {
             id,
             path,
@@ -125,7 +132,8 @@ impl Pane {
             Ok(mut entries) => {
                 fsu::sort_entries(&mut entries, self.sort, self.ascending, self.folders_first);
                 self.entries = entries;
-                let existing: HashSet<PathBuf> = self.entries.iter().map(|e| e.path.clone()).collect();
+                let existing: HashSet<PathBuf> =
+                    self.entries.iter().map(|e| e.path.clone()).collect();
                 self.selected.retain(|p| existing.contains(p));
                 if let Some(cursor) = &self.cursor_path {
                     if !existing.contains(cursor) {
@@ -141,7 +149,11 @@ impl Pane {
             Err(err) => {
                 self.entries.clear();
                 self.selected.clear();
-                self.error = Some(format!("Could not open “{}”.\n{}", self.path.display(), err));
+                self.error = Some(format!(
+                    "Could not open “{}”.\n{}",
+                    self.path.display(),
+                    err
+                ));
             }
         }
         self.free = fsu::free_space(&self.path);
@@ -304,10 +316,11 @@ impl Pane {
         let target = visible
             .iter()
             .position(|&index| displayed[index].path == path);
-        let anchor = self
-            .anchor_path
-            .as_ref()
-            .and_then(|anchor| visible.iter().position(|&index| &displayed[index].path == anchor));
+        let anchor = self.anchor_path.as_ref().and_then(|anchor| {
+            visible
+                .iter()
+                .position(|&index| &displayed[index].path == anchor)
+        });
         let (Some(target), Some(anchor)) = (target, anchor) else {
             self.select_only(path);
             return;
@@ -337,17 +350,15 @@ impl Pane {
         };
         self.selected.clear();
         self.selected.extend(paths);
-        self.anchor_path = self
-            .displayed()
-            .first()
-            .map(|entry| entry.path.clone());
+        self.anchor_path = self.displayed().first().map(|entry| entry.path.clone());
         self.cursor_path = self.anchor_path.clone();
     }
 
     pub fn invert_selection(&mut self, show_hidden: bool) {
         let visible = self.visible_indices(show_hidden);
         let displayed = self.displayed();
-        let visible_set: HashSet<PathBuf> = visible.iter().map(|i| displayed[*i].path.clone()).collect();
+        let visible_set: HashSet<PathBuf> =
+            visible.iter().map(|i| displayed[*i].path.clone()).collect();
         for path in visible_set {
             if self.selected.contains(&path) {
                 self.selected.remove(&path);
@@ -692,7 +703,9 @@ impl Dialog {
             Self::Rename { .. } => "Rename".to_string(),
             Self::NewFolder { .. } => "New Folder".to_string(),
             Self::NewFile { .. } => "New File".to_string(),
-            Self::Delete { permanent: true, .. } => "Delete Permanently".to_string(),
+            Self::Delete {
+                permanent: true, ..
+            } => "Delete Permanently".to_string(),
             Self::Delete { .. } => "Move to Trash".to_string(),
             Self::Conflict { .. } => "File Already Exists".to_string(),
             Self::Properties(_) => "Properties".to_string(),
@@ -735,7 +748,11 @@ pub enum Action {
     ZoomOut,
     ZoomReset,
     Refresh,
-    Navigate { pane: u64, path: PathBuf, push: bool },
+    Navigate {
+        pane: u64,
+        path: PathBuf,
+        push: bool,
+    },
     Back(u64),
     Forward(u64),
     Up(u64),
@@ -747,7 +764,10 @@ pub enum Action {
     NewFile(PathBuf),
     Rename(PathBuf),
     BatchRename(Vec<PathBuf>),
-    Delete { paths: Vec<PathBuf>, permanent: bool },
+    Delete {
+        paths: Vec<PathBuf>,
+        permanent: bool,
+    },
     Copy(Vec<PathBuf>),
     Cut(Vec<PathBuf>),
     Paste,
@@ -756,7 +776,10 @@ pub enum Action {
     InvertSelection,
     DeselectAll,
     SelectPath(PathBuf),
-    ActivatePane { tab: u64, pane: u64 },
+    ActivatePane {
+        tab: u64,
+        pane: u64,
+    },
     AddBookmark(PathBuf),
     RemoveBookmark(PathBuf),
     ShowProperties(Vec<PathBuf>),
@@ -779,10 +802,19 @@ pub enum Action {
     ShowAbout,
     ShowSettings,
     Quit,
-    StartSearch { pane: u64, query: String },
+    StartSearch {
+        pane: u64,
+        query: String,
+    },
     ClearSearch(u64),
-    Toast { text: String, kind: ToastKind },
-    Error { title: String, message: String },
+    Toast {
+        text: String,
+        kind: ToastKind,
+    },
+    Error {
+        title: String,
+        message: String,
+    },
     FocusSearch,
     ToggleSearch,
     EditPath,
@@ -1071,13 +1103,18 @@ impl ManateeApp {
                         self.ui.toast(error, ToastKind::Error);
                     }
                 } else if job.was_cancelled {
-                    self.ui.toast(format!("{} cancelled", job.title), ToastKind::Info);
+                    self.ui
+                        .toast(format!("{} cancelled", job.title), ToastKind::Info);
                 } else if let Some(text) = job.result_text {
-                    if matches!(job.title.as_str(), "Connecting" | "Compressing" | "Extracting") {
+                    if matches!(
+                        job.title.as_str(),
+                        "Connecting" | "Compressing" | "Extracting"
+                    ) {
                         self.ui.toast(text, ToastKind::Success);
                     }
                 } else {
-                    self.ui.toast(format!("{} complete", job.title), ToastKind::Success);
+                    self.ui
+                        .toast(format!("{} complete", job.title), ToastKind::Success);
                 }
                 if !job.result_paths.is_empty() {
                     if let Some(pane) = self.active_pane_mut() {
@@ -1111,7 +1148,8 @@ impl ManateeApp {
                 if !pane.is_trash() {
                     let conflicts = fsu::conflicts(&dropped, &dest);
                     if conflicts.is_empty() {
-                        self.ops.copy(dropped, dest, false, ConflictPolicy::KeepBoth);
+                        self.ops
+                            .copy(dropped, dest, false, ConflictPolicy::KeepBoth);
                         self.ui.toast("Copying dropped files…", ToastKind::Info);
                     } else {
                         self.dialog = Some(Dialog::Conflict {
@@ -1140,9 +1178,7 @@ impl ManateeApp {
                 if pane.last_poll.elapsed() > Duration::from_millis(900) {
                     pane.last_poll = Instant::now();
                     if pane.search.is_none() {
-                        let mtime = fs::metadata(&pane.path)
-                            .and_then(|m| m.modified())
-                            .ok();
+                        let mtime = fs::metadata(&pane.path).and_then(|m| m.modified()).ok();
                         if mtime != pane.dir_mtime {
                             pane.load();
                         }
@@ -1215,7 +1251,9 @@ impl ManateeApp {
             .map(|tab| tab.active_pane().path.clone())
             .collect();
         if self.config.last_tabs.is_empty() {
-            self.config.last_tabs.push(dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")));
+            self.config
+                .last_tabs
+                .push(dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")));
         }
         self.config.split = self.tabs.iter().any(|tab| tab.panes.len() > 1);
         self.config.last_split_path = self
@@ -1584,8 +1622,12 @@ impl ManateeApp {
     }
 
     fn open_cursor(&mut self) {
-        let Some(pane) = self.active_pane() else { return };
-        let Some(cursor) = pane.cursor_path.clone() else { return };
+        let Some(pane) = self.active_pane() else {
+            return;
+        };
+        let Some(cursor) = pane.cursor_path.clone() else {
+            return;
+        };
         let Some(entry) = pane.displayed().iter().find(|e| e.path == cursor) else {
             return;
         };
@@ -1601,13 +1643,19 @@ impl ManateeApp {
     }
 
     fn toggle_cursor_selection(&mut self) {
-        let Some(pane) = self.active_pane_mut() else { return };
-        let Some(cursor) = pane.cursor_path.clone() else { return };
+        let Some(pane) = self.active_pane_mut() else {
+            return;
+        };
+        let Some(cursor) = pane.cursor_path.clone() else {
+            return;
+        };
         pane.toggle(cursor);
     }
 
     fn move_cursor_key(&mut self, keys: Vec<Key>, shift: bool) {
-        let Some(pane) = self.active_pane() else { return };
+        let Some(pane) = self.active_pane() else {
+            return;
+        };
         let visible = pane.visible_indices(self.config.show_hidden);
         if visible.is_empty() {
             return;
@@ -1616,7 +1664,11 @@ impl ManateeApp {
         let current = pane
             .cursor_path
             .as_ref()
-            .and_then(|path| visible.iter().position(|&index| &displayed[index].path == path))
+            .and_then(|path| {
+                visible
+                    .iter()
+                    .position(|&index| &displayed[index].path == path)
+            })
             .unwrap_or(0);
         let columns = if pane.view == ViewMode::Icons {
             pane.columns.max(1) as isize
@@ -1639,7 +1691,9 @@ impl ManateeApp {
         }
         let next = (current as isize + delta).clamp(0, visible.len() as isize - 1) as usize;
         let path = displayed[visible[next]].path.clone();
-        let Some(pane) = self.active_pane_mut() else { return };
+        let Some(pane) = self.active_pane_mut() else {
+            return;
+        };
         if shift {
             if pane.anchor_path.is_none() {
                 pane.anchor_path = pane.cursor_path.clone();
@@ -1653,7 +1707,9 @@ impl ManateeApp {
     }
 
     fn move_cursor(&mut self, home: bool, shift: bool) {
-        let Some(pane) = self.active_pane() else { return };
+        let Some(pane) = self.active_pane() else {
+            return;
+        };
         let visible = pane.visible_indices(self.config.show_hidden);
         if visible.is_empty() {
             return;
@@ -1661,7 +1717,9 @@ impl ManateeApp {
         let displayed = pane.displayed();
         let index = if home { 0 } else { visible.len() - 1 };
         let path = displayed[visible[index]].path.clone();
-        let Some(pane) = self.active_pane_mut() else { return };
+        let Some(pane) = self.active_pane_mut() else {
+            return;
+        };
         if shift {
             if pane.anchor_path.is_none() {
                 pane.anchor_path = pane.cursor_path.clone();
@@ -1681,7 +1739,9 @@ impl ManateeApp {
         self.ui.typeahead_at = Instant::now();
         self.ui.typeahead.push_str(&typed.to_lowercase());
         let needle = self.ui.typeahead.clone();
-        let Some(pane) = self.active_pane() else { return };
+        let Some(pane) = self.active_pane() else {
+            return;
+        };
         let visible = pane.visible_indices(self.config.show_hidden);
         let displayed = pane.displayed();
         if let Some(index) = visible
@@ -1689,7 +1749,9 @@ impl ManateeApp {
             .find(|&&index| displayed[index].name.to_lowercase().starts_with(&needle))
         {
             let path = displayed[*index].path.clone();
-            let Some(pane) = self.active_pane_mut() else { return };
+            let Some(pane) = self.active_pane_mut() else {
+                return;
+            };
             pane.select_only(path.clone());
             pane.scroll_to = Some(path);
         }
@@ -1953,7 +2015,10 @@ impl ManateeApp {
                     }
                 } else {
                     if let Err(err) = desktop::open_default(&path) {
-                        self.ui.toast(format!("Could not open {}: {err}", path.display()), ToastKind::Error);
+                        self.ui.toast(
+                            format!("Could not open {}: {err}", path.display()),
+                            ToastKind::Error,
+                        );
                     }
                 }
             }
@@ -1978,7 +2043,8 @@ impl ManateeApp {
             }
             Action::OpenTerminal(path) => {
                 if let Err(err) = desktop::open_terminal(&path, &self.config.terminal) {
-                    self.ui.toast(format!("Could not open terminal: {err}"), ToastKind::Error);
+                    self.ui
+                        .toast(format!("Could not open terminal: {err}"), ToastKind::Error);
                 }
             }
             Action::NewFolder(parent) => {
@@ -2059,7 +2125,9 @@ impl ManateeApp {
                 self.ui.toast("Cut to clipboard", ToastKind::Info);
             }
             Action::Paste => {
-                let Some(dest) = self.active_dir() else { return };
+                let Some(dest) = self.active_dir() else {
+                    return;
+                };
                 if fsu::is_trash_path(&dest) {
                     self.ui.toast("Cannot paste into Trash", ToastKind::Error);
                     return;
@@ -2085,7 +2153,8 @@ impl ManateeApp {
                 let before = sources.len();
                 sources.retain(|source| !dest.starts_with(source));
                 if sources.len() != before {
-                    self.ui.toast("Cannot paste a folder into itself", ToastKind::Error);
+                    self.ui
+                        .toast("Cannot paste a folder into itself", ToastKind::Error);
                 }
                 if sources.is_empty() {
                     return;
@@ -2183,7 +2252,9 @@ impl ManateeApp {
                 }
             }
             Action::Compress(paths) => {
-                let Some(dest) = self.active_dir() else { return };
+                let Some(dest) = self.active_dir() else {
+                    return;
+                };
                 let default = paths
                     .first()
                     .and_then(|p| p.file_name())
@@ -2198,7 +2269,9 @@ impl ManateeApp {
                 });
             }
             Action::Extract(path) => {
-                let Some(dest) = self.active_dir() else { return };
+                let Some(dest) = self.active_dir() else {
+                    return;
+                };
                 if fsu::is_trash_path(&dest) {
                     self.ui.toast("Cannot extract into Trash", ToastKind::Error);
                     return;
@@ -2206,7 +2279,9 @@ impl ManateeApp {
                 self.ops.extract(path, dest);
             }
             Action::ExtractHere(path) => {
-                let Some(dest) = self.active_dir() else { return };
+                let Some(dest) = self.active_dir() else {
+                    return;
+                };
                 if fsu::is_trash_path(&dest) {
                     self.ui.toast("Cannot extract into Trash", ToastKind::Error);
                     return;
@@ -2215,7 +2290,9 @@ impl ManateeApp {
                 self.ui.toast("Extracting…", ToastKind::Info);
             }
             Action::ExtractTo(path) => {
-                let Some(parent) = path.parent().map(|p| p.to_path_buf()) else { return };
+                let Some(parent) = path.parent().map(|p| p.to_path_buf()) else {
+                    return;
+                };
                 if fsu::is_trash_path(&parent) {
                     self.ui.toast("Cannot extract into Trash", ToastKind::Error);
                     return;
@@ -2249,7 +2326,8 @@ impl ManateeApp {
                 let before = sources.len();
                 sources.retain(|source| !dest.starts_with(source));
                 if sources.len() != before {
-                    self.ui.toast("Cannot paste a folder into itself", ToastKind::Error);
+                    self.ui
+                        .toast("Cannot paste a folder into itself", ToastKind::Error);
                 }
                 if sources.is_empty() {
                     return;
@@ -2294,7 +2372,9 @@ impl ManateeApp {
                     self.ui.toast(message, ToastKind::Success);
                     self.mounts = mounts::list();
                 }
-                Err(err) => self.ui.toast(format!("Could not eject: {err}"), ToastKind::Error),
+                Err(err) => self
+                    .ui
+                    .toast(format!("Could not eject: {err}"), ToastKind::Error),
             },
             Action::ToggleTheme => {
                 // An explicit toggle overrides the desktop scheme.
@@ -2354,7 +2434,8 @@ impl ManateeApp {
         match entry {
             UndoEntry::Rename { from, to } => {
                 if let Err(err) = fs::rename(&to, &from) {
-                    self.ui.toast(format!("Could not undo rename: {err}"), ToastKind::Error);
+                    self.ui
+                        .toast(format!("Could not undo rename: {err}"), ToastKind::Error);
                     return;
                 }
             }
@@ -2566,7 +2647,9 @@ impl ManateeApp {
     }
 
     pub fn is_trash_active(&self) -> bool {
-        self.active_pane().map(|pane| pane.is_trash()).unwrap_or(false)
+        self.active_pane()
+            .map(|pane| pane.is_trash())
+            .unwrap_or(false)
     }
 
     pub fn batch_preview(&self, dialog: &BatchRenameDialog) -> Vec<(PathBuf, PathBuf, String)> {
@@ -2609,10 +2692,8 @@ fn load_app_icon(ctx: &Context) -> Option<TextureHandle> {
     let bytes = include_bytes!("../assets/icons/manatee-128.png");
     let image = image::load_from_memory(bytes).ok()?.to_rgba8();
     let (width, height) = image.dimensions();
-    let color = egui::ColorImage::from_rgba_unmultiplied(
-        [width as usize, height as usize],
-        image.as_raw(),
-    );
+    let color =
+        egui::ColorImage::from_rgba_unmultiplied([width as usize, height as usize], image.as_raw());
     Some(ctx.load_texture("manatee-app-icon", color, egui::TextureOptions::LINEAR))
 }
 

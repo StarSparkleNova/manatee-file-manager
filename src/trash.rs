@@ -102,15 +102,14 @@ pub fn list() -> Vec<TrashItem> {
         let mut deleted = None;
         for line in text.lines() {
             if let Some(value) = line.strip_prefix("Path=") {
-                let decoded = percent_decode_str(value.trim()).decode_utf8_lossy().into_owned();
+                let decoded = percent_decode_str(value.trim())
+                    .decode_utf8_lossy()
+                    .into_owned();
                 original = Some(PathBuf::from(decoded));
             } else if let Some(value) = line.strip_prefix("DeletionDate=") {
-                deleted = chrono::NaiveDateTime::parse_from_str(
-                    value.trim(),
-                    "%Y-%m-%dT%H:%M:%S",
-                )
-                .ok()
-                .and_then(|naive| naive.and_local_timezone(Local).single());
+                deleted = chrono::NaiveDateTime::parse_from_str(value.trim(), "%Y-%m-%dT%H:%M:%S")
+                    .ok()
+                    .and_then(|naive| naive.and_local_timezone(Local).single());
             }
         }
         let Some(original) = original else { continue };
@@ -125,7 +124,11 @@ pub fn list() -> Vec<TrashItem> {
             info: path,
         });
     }
-    items.sort_by(|a, b| b.deleted.cmp(&a.deleted).then_with(|| a.name().cmp(&b.name())));
+    items.sort_by(|a, b| {
+        b.deleted
+            .cmp(&a.deleted)
+            .then_with(|| a.name().cmp(&b.name()))
+    });
     items
 }
 

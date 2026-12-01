@@ -60,14 +60,21 @@ pub fn icon_button(
     let button_size = Vec2::splat(size + 12.0);
     let (rect, response) = ui.allocate_exact_size(
         button_size,
-        if enabled { Sense::click() } else { Sense::hover() },
+        if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
     );
     let hovered = enabled && response.hovered();
     if selected {
         ui.painter()
             .rect_filled(rect, egui::Rounding::same(8.0), theme.selection_strong);
-        ui.painter()
-            .rect_stroke(rect, egui::Rounding::same(8.0), Stroke::new(1.0, theme.brand));
+        ui.painter().rect_stroke(
+            rect,
+            egui::Rounding::same(8.0),
+            Stroke::new(1.0, theme.brand),
+        );
     } else if hovered {
         ui.painter()
             .rect_filled(rect, egui::Rounding::same(8.0), theme.hover);
@@ -175,7 +182,10 @@ pub fn paint_fallback(painter: &egui::Painter, rect: Rect, kind: FallbackIcon, c
         FallbackIcon::File => {
             painter.rect_stroke(r, 2.0, stroke);
             painter.line_segment(
-                [Pos2::new(r.left() + r.width() * 0.25, r.center().y), Pos2::new(r.right() - r.width() * 0.25, r.center().y)],
+                [
+                    Pos2::new(r.left() + r.width() * 0.25, r.center().y),
+                    Pos2::new(r.right() - r.width() * 0.25, r.center().y),
+                ],
                 stroke,
             );
         }
@@ -198,42 +208,67 @@ pub fn paint_fallback(painter: &egui::Painter, rect: Rect, kind: FallbackIcon, c
         }
         FallbackIcon::Search => {
             painter.circle_stroke(
-                Pos2::new(r.center().x - r.width() * 0.08, r.center().y - r.height() * 0.08),
+                Pos2::new(
+                    r.center().x - r.width() * 0.08,
+                    r.center().y - r.height() * 0.08,
+                ),
                 r.width() * 0.28,
                 stroke,
             );
             painter.line_segment(
                 [
-                    Pos2::new(r.center().x + r.width() * 0.13, r.center().y + r.height() * 0.13),
+                    Pos2::new(
+                        r.center().x + r.width() * 0.13,
+                        r.center().y + r.height() * 0.13,
+                    ),
                     Pos2::new(r.right() - r.width() * 0.1, r.bottom() - r.height() * 0.1),
                 ],
                 stroke,
             );
         }
         FallbackIcon::Back | FallbackIcon::Forward => {
-            let dir = if matches!(kind, FallbackIcon::Back) { -1.0 } else { 1.0 };
+            let dir = if matches!(kind, FallbackIcon::Back) {
+                -1.0
+            } else {
+                1.0
+            };
             let c = r.center();
             painter.line_segment(
-                [Pos2::new(c.x + dir * r.width() * 0.25, r.top() + r.height() * 0.2), Pos2::new(c.x - dir * r.width() * 0.2, c.y)],
+                [
+                    Pos2::new(c.x + dir * r.width() * 0.25, r.top() + r.height() * 0.2),
+                    Pos2::new(c.x - dir * r.width() * 0.2, c.y),
+                ],
                 stroke,
             );
             painter.line_segment(
-                [Pos2::new(c.x - dir * r.width() * 0.2, c.y), Pos2::new(c.x + dir * r.width() * 0.25, r.bottom() - r.height() * 0.2)],
+                [
+                    Pos2::new(c.x - dir * r.width() * 0.2, c.y),
+                    Pos2::new(c.x + dir * r.width() * 0.25, r.bottom() - r.height() * 0.2),
+                ],
                 stroke,
             );
         }
         FallbackIcon::Up => {
             let c = r.center();
             painter.line_segment(
-                [Pos2::new(c.x, r.bottom() - r.height() * 0.15), Pos2::new(c.x, r.top() + r.height() * 0.15)],
+                [
+                    Pos2::new(c.x, r.bottom() - r.height() * 0.15),
+                    Pos2::new(c.x, r.top() + r.height() * 0.15),
+                ],
                 stroke,
             );
             painter.line_segment(
-                [Pos2::new(c.x - r.width() * 0.3, r.top() + r.height() * 0.45), Pos2::new(c.x, r.top() + r.height() * 0.15)],
+                [
+                    Pos2::new(c.x - r.width() * 0.3, r.top() + r.height() * 0.45),
+                    Pos2::new(c.x, r.top() + r.height() * 0.15),
+                ],
                 stroke,
             );
             painter.line_segment(
-                [Pos2::new(c.x + r.width() * 0.3, r.top() + r.height() * 0.45), Pos2::new(c.x, r.top() + r.height() * 0.15)],
+                [
+                    Pos2::new(c.x + r.width() * 0.3, r.top() + r.height() * 0.45),
+                    Pos2::new(c.x, r.top() + r.height() * 0.15),
+                ],
                 stroke,
             );
         }
@@ -266,11 +301,17 @@ pub fn paint_fallback(painter: &egui::Painter, rect: Rect, kind: FallbackIcon, c
                 stroke,
             );
             painter.line_segment(
-                [Pos2::new(r.left() + r.width() * 0.1, r.top() + r.height() * 0.22), Pos2::new(r.right() - r.width() * 0.1, r.top() + r.height() * 0.22)],
+                [
+                    Pos2::new(r.left() + r.width() * 0.1, r.top() + r.height() * 0.22),
+                    Pos2::new(r.right() - r.width() * 0.1, r.top() + r.height() * 0.22),
+                ],
                 stroke,
             );
             painter.line_segment(
-                [Pos2::new(r.center().x - r.width() * 0.18, r.top() + r.height() * 0.1), Pos2::new(r.center().x + r.width() * 0.18, r.top() + r.height() * 0.1)],
+                [
+                    Pos2::new(r.center().x - r.width() * 0.18, r.top() + r.height() * 0.1),
+                    Pos2::new(r.center().x + r.width() * 0.18, r.top() + r.height() * 0.1),
+                ],
                 stroke,
             );
         }
@@ -278,7 +319,10 @@ pub fn paint_fallback(painter: &egui::Painter, rect: Rect, kind: FallbackIcon, c
             for i in 0..3 {
                 let y = r.top() + r.height() * (0.28 + i as f32 * 0.22);
                 painter.line_segment(
-                    [Pos2::new(r.left() + r.width() * 0.12, y), Pos2::new(r.right() - r.width() * 0.12, y)],
+                    [
+                        Pos2::new(r.left() + r.width() * 0.12, y),
+                        Pos2::new(r.right() - r.width() * 0.12, y),
+                    ],
                     stroke,
                 );
             }
@@ -289,11 +333,17 @@ pub fn paint_fallback(painter: &egui::Painter, rect: Rect, kind: FallbackIcon, c
         }
         FallbackIcon::Plus => {
             painter.line_segment(
-                [Pos2::new(r.center().x, r.top() + r.height() * 0.2), Pos2::new(r.center().x, r.bottom() - r.height() * 0.2)],
+                [
+                    Pos2::new(r.center().x, r.top() + r.height() * 0.2),
+                    Pos2::new(r.center().x, r.bottom() - r.height() * 0.2),
+                ],
                 stroke,
             );
             painter.line_segment(
-                [Pos2::new(r.left() + r.width() * 0.2, r.center().y), Pos2::new(r.right() - r.width() * 0.2, r.center().y)],
+                [
+                    Pos2::new(r.left() + r.width() * 0.2, r.center().y),
+                    Pos2::new(r.right() - r.width() * 0.2, r.center().y),
+                ],
                 stroke,
             );
         }
@@ -313,7 +363,10 @@ pub fn paint_fallback(painter: &egui::Painter, rect: Rect, kind: FallbackIcon, c
                 for x in 0..2 {
                     painter.rect_filled(
                         Rect::from_min_size(
-                            Pos2::new(r.left() + x as f32 * cell * 1.3, r.top() + y as f32 * cell * 1.3),
+                            Pos2::new(
+                                r.left() + x as f32 * cell * 1.3,
+                                r.top() + y as f32 * cell * 1.3,
+                            ),
                             Vec2::splat(cell),
                         ),
                         1.5,
@@ -327,7 +380,10 @@ pub fn paint_fallback(painter: &egui::Painter, rect: Rect, kind: FallbackIcon, c
                 let y = r.top() + r.height() * (0.22 + i as f32 * 0.28);
                 painter.circle_filled(Pos2::new(r.left() + r.width() * 0.12, y), 1.5, color);
                 painter.line_segment(
-                    [Pos2::new(r.left() + r.width() * 0.3, y), Pos2::new(r.right() - r.width() * 0.1, y)],
+                    [
+                        Pos2::new(r.left() + r.width() * 0.3, y),
+                        Pos2::new(r.right() - r.width() * 0.1, y),
+                    ],
                     stroke,
                 );
             }
@@ -335,29 +391,55 @@ pub fn paint_fallback(painter: &egui::Painter, rect: Rect, kind: FallbackIcon, c
         FallbackIcon::Split => {
             painter.rect_stroke(r, 1.5, stroke);
             painter.line_segment(
-                [Pos2::new(r.center().x, r.top() + 2.0), Pos2::new(r.center().x, r.bottom() - 2.0)],
+                [
+                    Pos2::new(r.center().x, r.top() + 2.0),
+                    Pos2::new(r.center().x, r.bottom() - 2.0),
+                ],
                 stroke,
             );
         }
         FallbackIcon::Refresh => {
             painter.circle_stroke(r.center(), r.width() * 0.32, stroke);
             painter.line_segment(
-                [Pos2::new(r.center().x + r.width() * 0.2, r.top() + r.height() * 0.15), Pos2::new(r.center().x + r.width() * 0.32, r.center().y)],
+                [
+                    Pos2::new(r.center().x + r.width() * 0.2, r.top() + r.height() * 0.15),
+                    Pos2::new(r.center().x + r.width() * 0.32, r.center().y),
+                ],
                 stroke,
             );
         }
         FallbackIcon::Terminal => {
             painter.rect_stroke(r, 2.0, stroke);
             painter.line_segment(
-                [Pos2::new(r.left() + r.width() * 0.2, r.top() + r.height() * 0.3), Pos2::new(r.left() + r.width() * 0.38, r.center().y)],
+                [
+                    Pos2::new(r.left() + r.width() * 0.2, r.top() + r.height() * 0.3),
+                    Pos2::new(r.left() + r.width() * 0.38, r.center().y),
+                ],
                 stroke,
             );
             painter.line_segment(
-                [Pos2::new(r.left() + r.width() * 0.38, r.center().y), Pos2::new(r.left() + r.width() * 0.2, r.bottom() - r.height() * 0.3)],
+                [
+                    Pos2::new(r.left() + r.width() * 0.38, r.center().y),
+                    Pos2::new(r.left() + r.width() * 0.2, r.bottom() - r.height() * 0.3),
+                ],
                 stroke,
             );
         }
-        FallbackIcon::Copy | FallbackIcon::Cut | FallbackIcon::Paste | FallbackIcon::Delete | FallbackIcon::Rename | FallbackIcon::Settings | FallbackIcon::Drive | FallbackIcon::Network | FallbackIcon::Bookmark | FallbackIcon::Warning | FallbackIcon::Check | FallbackIcon::Link | FallbackIcon::Clock | FallbackIcon::SortAsc | FallbackIcon::SortDesc => {
+        FallbackIcon::Copy
+        | FallbackIcon::Cut
+        | FallbackIcon::Paste
+        | FallbackIcon::Delete
+        | FallbackIcon::Rename
+        | FallbackIcon::Settings
+        | FallbackIcon::Drive
+        | FallbackIcon::Network
+        | FallbackIcon::Bookmark
+        | FallbackIcon::Warning
+        | FallbackIcon::Check
+        | FallbackIcon::Link
+        | FallbackIcon::Clock
+        | FallbackIcon::SortAsc
+        | FallbackIcon::SortDesc => {
             painter.circle_stroke(r.center(), r.width() * 0.38, stroke);
             painter.circle_filled(r.center(), r.width() * 0.12, color);
         }
@@ -495,7 +577,10 @@ pub fn paint_wrapped_centered(
 ) {
     let galley = painter.layout(text.to_string(), font.clone(), color, rect.width());
     let line_height = font.size * 1.18;
-    let clip = Rect::from_min_size(rect.min, Vec2::new(rect.width(), line_height * max_lines as f32));
+    let clip = Rect::from_min_size(
+        rect.min,
+        Vec2::new(rect.width(), line_height * max_lines as f32),
+    );
     let pos = Pos2::new(rect.center().x - galley.size().x / 2.0, rect.top());
     painter.with_clip_rect(clip).galley(pos, galley, color);
 }
@@ -526,8 +611,7 @@ pub fn rounded_fill(painter: &egui::Painter, rect: Rect, color: Color32, radius:
 /// Vertical rule for horizontal layouts (toolbars, headers).
 #[allow(dead_code)]
 pub fn separator_v(ui: &mut Ui, color: Color32, height: f32) {
-    let (rect, _) =
-        ui.allocate_exact_size(Vec2::new(1.0, height), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(1.0, height), Sense::hover());
     ui.painter().line_segment(
         [rect.center_top(), rect.center_bottom()],
         Stroke::new(1.0, color),

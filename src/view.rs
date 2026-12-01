@@ -8,9 +8,7 @@ use eframe::egui::{
     Rounding, Sense, Stroke, Ui, Vec2,
 };
 
-use crate::app::{
-    Action, DragState, DropTarget, ManateeApp, Pane, RubberBand, ToastKind, UiState,
-};
+use crate::app::{Action, DragState, DropTarget, ManateeApp, Pane, RubberBand, ToastKind, UiState};
 use crate::config::{SortKey, ViewMode};
 use crate::fs as fsu;
 use crate::icons::IconCache;
@@ -19,224 +17,216 @@ use crate::trash::TrashItem;
 use crate::widgets::{self, FallbackIcon};
 
 impl ManateeApp {
-pub fn render_central(&mut self, ctx: &Context) {
-    let theme = self.theme.clone();
-    egui::CentralPanel::default()
-        .frame(egui::Frame::none().fill(theme.view))
-        .show(ctx, |ui| {
-            let tab_index = self.active_tab;
-            let Some(tab) = self.tabs.get(tab_index) else {
-                return;
-            };
-            let pane_count = tab.panes.len();
-            let active = tab.active;
-            if pane_count == 0 {
-                return;
-            }
-            let rect = ui.available_rect_before_wrap();
-            if pane_count == 1 {
-                self.render_pane(ui, tab_index, 0, rect, &theme, active == 0);
-            } else {
-                let handle = 9.0;
-                let ratio = self.config.split_ratio;
-                let left_width = ((rect.width() - handle) * ratio).max(140.0);
-                let left = Rect::from_min_size(rect.min, Vec2::new(left_width, rect.height()));
-                let handle_rect = Rect::from_min_size(
-                    Pos2::new(left.right(), rect.top()),
-                    Vec2::new(handle, rect.height()),
-                );
-                let right = Rect::from_min_max(
-                    Pos2::new(handle_rect.right(), rect.top()),
-                    rect.max,
-                );
-                self.render_pane(ui, tab_index, 0, left, &theme, active == 0);
-                self.render_pane(ui, tab_index, 1, right, &theme, active == 1);
+    pub fn render_central(&mut self, ctx: &Context) {
+        let theme = self.theme.clone();
+        egui::CentralPanel::default()
+            .frame(egui::Frame::none().fill(theme.view))
+            .show(ctx, |ui| {
+                let tab_index = self.active_tab;
+                let Some(tab) = self.tabs.get(tab_index) else {
+                    return;
+                };
+                let pane_count = tab.panes.len();
+                let active = tab.active;
+                if pane_count == 0 {
+                    return;
+                }
+                let rect = ui.available_rect_before_wrap();
+                if pane_count == 1 {
+                    self.render_pane(ui, tab_index, 0, rect, &theme, active == 0);
+                } else {
+                    let handle = 9.0;
+                    let ratio = self.config.split_ratio;
+                    let left_width = ((rect.width() - handle) * ratio).max(140.0);
+                    let left = Rect::from_min_size(rect.min, Vec2::new(left_width, rect.height()));
+                    let handle_rect = Rect::from_min_size(
+                        Pos2::new(left.right(), rect.top()),
+                        Vec2::new(handle, rect.height()),
+                    );
+                    let right =
+                        Rect::from_min_max(Pos2::new(handle_rect.right(), rect.top()), rect.max);
+                    self.render_pane(ui, tab_index, 0, left, &theme, active == 0);
+                    self.render_pane(ui, tab_index, 1, right, &theme, active == 1);
 
-                ui.painter().rect_filled(handle_rect, 0.0, theme.bg);
-                let response = ui.interact(
-                    handle_rect,
-                    ui.id().with("manatee-split-handle"),
-                    Sense::drag(),
-                );
-                let line = Rect::from_center_size(
-                    handle_rect.center(),
-                    Vec2::new(1.0, handle_rect.height()),
-                );
-                ui.painter().rect_filled(
-                    line,
-                    0.0,
+                    ui.painter().rect_filled(handle_rect, 0.0, theme.bg);
+                    let response = ui.interact(
+                        handle_rect,
+                        ui.id().with("manatee-split-handle"),
+                        Sense::drag(),
+                    );
+                    let line = Rect::from_center_size(
+                        handle_rect.center(),
+                        Vec2::new(1.0, handle_rect.height()),
+                    );
+                    ui.painter().rect_filled(
+                        line,
+                        0.0,
+                        if response.hovered() || response.dragged() {
+                            theme.accent
+                        } else {
+                            theme.border
+                        },
+                    );
                     if response.hovered() || response.dragged() {
-                        theme.accent
-                    } else {
-                        theme.border
-                    },
-                );
-                if response.hovered() || response.dragged() {
-                    ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                    }
+                    if response.dragged() {
+                        let delta = ui.input(|i| i.pointer.delta().x);
+                        let ratio =
+                            (self.config.split_ratio + delta / rect.width()).clamp(0.18, 0.82);
+                        self.config.split_ratio = ratio;
+                        self.config_dirty = true;
+                    }
                 }
-                if response.dragged() {
-                    let delta = ui.input(|i| i.pointer.delta().x);
-                    let ratio = (self.config.split_ratio + delta / rect.width()).clamp(0.18, 0.82);
-                    self.config.split_ratio = ratio;
-                    self.config_dirty = true;
-                }
-            }
-        });
-}
-
-fn render_pane(
-    &mut self,
-    ui: &mut Ui,
-    tab_index: usize,
-    pane_index: usize,
-    rect: Rect,
-    theme: &Theme,
-    active: bool,
-) {
-    if let Some(pos) = ui.input(|i| i.pointer.interact_pos()) {
-        if ui.input(|i| i.pointer.primary_pressed()) && rect.contains(pos) {
-            if let Some(tab) = self.tabs.get_mut(tab_index) {
-                tab.active = pane_index;
-            }
-        }
+            });
     }
 
-    let show_hidden = self.config.show_hidden;
-    let show_thumbnails = self.config.show_thumbnails;
-    let pending = &mut self.pending;
-    let ui_state = &mut self.ui;
-    let icons = &mut self.icons;
-    // Auto-scroll while dragging near the top or bottom edge.
-    let mut scroll_delta = 0.0;
-    if ui_state.drag.is_some() {
+    fn render_pane(
+        &mut self,
+        ui: &mut Ui,
+        tab_index: usize,
+        pane_index: usize,
+        rect: Rect,
+        theme: &Theme,
+        active: bool,
+    ) {
         if let Some(pos) = ui.input(|i| i.pointer.interact_pos()) {
-            let zone = 56.0;
-            if pos.y > rect.bottom() - zone {
-                let t = ((pos.y - (rect.bottom() - zone)) / zone).clamp(0.0, 1.0);
-                scroll_delta = 14.0 * t;
-            } else if pos.y < rect.top() + zone {
-                let t = (((rect.top() + zone) - pos.y) / zone).clamp(0.0, 1.0);
-                scroll_delta = -14.0 * t;
+            if ui.input(|i| i.pointer.primary_pressed()) && rect.contains(pos) {
+                if let Some(tab) = self.tabs.get_mut(tab_index) {
+                    tab.active = pane_index;
+                }
             }
         }
-        if scroll_delta != 0.0 {
-            ui.ctx().request_repaint();
+
+        let show_hidden = self.config.show_hidden;
+        let show_thumbnails = self.config.show_thumbnails;
+        let pending = &mut self.pending;
+        let ui_state = &mut self.ui;
+        let icons = &mut self.icons;
+        // Auto-scroll while dragging near the top or bottom edge.
+        let mut scroll_delta = 0.0;
+        if ui_state.drag.is_some() {
+            if let Some(pos) = ui.input(|i| i.pointer.interact_pos()) {
+                let zone = 56.0;
+                if pos.y > rect.bottom() - zone {
+                    let t = ((pos.y - (rect.bottom() - zone)) / zone).clamp(0.0, 1.0);
+                    scroll_delta = 14.0 * t;
+                } else if pos.y < rect.top() + zone {
+                    let t = (((rect.top() + zone) - pos.y) / zone).clamp(0.0, 1.0);
+                    scroll_delta = -14.0 * t;
+                }
+            }
+            if scroll_delta != 0.0 {
+                ui.ctx().request_repaint();
+            }
         }
-    }
 
-    let pane = &mut self.tabs[tab_index].panes[pane_index];
-    pane.item_rects.clear();
+        let pane = &mut self.tabs[tab_index].panes[pane_index];
+        pane.item_rects.clear();
 
-    let mut child = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(rect)
-            .id_salt(("manatee-pane", pane.id))
-            .layout(Layout::top_down(Align::Min)),
-    );
-    child.set_clip_rect(rect);
-    child.painter().rect_filled(rect, 0.0, theme.view);
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(rect)
+                .id_salt(("manatee-pane", pane.id))
+                .layout(Layout::top_down(Align::Min)),
+        );
+        child.set_clip_rect(rect);
+        child.painter().rect_filled(rect, 0.0, theme.view);
 
-    if pane.is_trash() {
-        draw_trash_bar(&mut child, pane, theme, pending);
-    }
-    if pane.search.is_some() {
-        draw_search_bar(&mut child, pane, theme, pending);
-    }
+        if pane.is_trash() {
+            draw_trash_bar(&mut child, pane, theme, pending);
+        }
+        if pane.search.is_some() {
+            draw_search_bar(&mut child, pane, theme, pending);
+        }
 
-    if let Some(error) = pane.error.clone() {
-        child.add_space(40.0);
-        child.vertical_centered(|ui| {
-            widgets::paint_fallback(
-                ui.painter(),
-                Rect::from_center_size(
-                    Pos2::new(ui.available_width() / 2.0, ui.cursor().top() + 32.0),
-                    Vec2::splat(56.0),
+        if let Some(error) = pane.error.clone() {
+            child.add_space(40.0);
+            child.vertical_centered(|ui| {
+                widgets::paint_fallback(
+                    ui.painter(),
+                    Rect::from_center_size(
+                        Pos2::new(ui.available_width() / 2.0, ui.cursor().top() + 32.0),
+                        Vec2::splat(56.0),
+                    ),
+                    FallbackIcon::Warning,
+                    theme.yellow,
+                );
+                ui.add_space(64.0);
+                ui.label(
+                    RichText::new(error)
+                        .size(12.5)
+                        .color(theme.dim)
+                        .family(FontFamily::Proportional),
+                );
+                ui.add_space(8.0);
+                if ui.button("Try Again").clicked() {
+                    pending.push(Action::Refresh);
+                }
+            });
+        } else {
+            match pane.view {
+                ViewMode::Details => draw_details(
+                    &mut child,
+                    pane,
+                    icons,
+                    theme,
+                    show_hidden,
+                    active,
+                    pending,
+                    ui_state,
+                    scroll_delta,
                 ),
-                FallbackIcon::Warning,
-                theme.yellow,
-            );
-            ui.add_space(64.0);
-            ui.label(
-                RichText::new(error)
-                    .size(12.5)
-                    .color(theme.dim)
-                    .family(FontFamily::Proportional),
-            );
-            ui.add_space(8.0);
-            if ui.button("Try Again").clicked() {
-                pending.push(Action::Refresh);
+                ViewMode::Icons => draw_icons(
+                    &mut child,
+                    pane,
+                    icons,
+                    theme,
+                    show_hidden,
+                    show_thumbnails,
+                    active,
+                    pending,
+                    ui_state,
+                    scroll_delta,
+                ),
             }
-        });
-    } else {
-        match pane.view {
-            ViewMode::Details => draw_details(
-                &mut child,
-                pane,
-                icons,
-                theme,
-                show_hidden,
-                active,
-                pending,
-                ui_state,
-                scroll_delta,
-            ),
-            ViewMode::Icons => draw_icons(
-                &mut child,
-                pane,
-                icons,
-                theme,
-                show_hidden,
-                show_thumbnails,
-                active,
-                pending,
-                ui_state,
-                scroll_delta,
-            ),
         }
-    }
 
-    // Drop target for the whole pane (moving into the current folder).
-    if ui_state.drag.is_some() && !pane.is_trash() {
-        ui_state.drop_targets.push(DropTarget {
-            rect: pane.content_rect,
-            path: pane.path.clone(),
-            kind: crate::app::DropKind::Pane,
-            tab: None,
-        });
-    }
-
-    update_rubber(&child, pane, ui_state, theme);
-
-    if let Some(rubber) = &ui_state.rubber {
-        if rubber.pane == pane.id {
-            child.painter().rect_filled(rubber.rect, 0.0, theme.selection);
-            child.painter().rect_stroke(
-                rubber.rect,
-                0.0,
-                Stroke::new(1.0, theme.accent),
-            );
+        // Drop target for the whole pane (moving into the current folder).
+        if ui_state.drag.is_some() && !pane.is_trash() {
+            ui_state.drop_targets.push(DropTarget {
+                rect: pane.content_rect,
+                path: pane.path.clone(),
+                kind: crate::app::DropKind::Pane,
+                tab: None,
+            });
         }
-    }
 
-    let border = if active {
-        theme.border
-    } else {
-        theme.border_soft
-    };
-    child.painter().rect_stroke(
-        rect.shrink(0.5),
-        0.0,
-        Stroke::new(1.0, border),
-    );
-}
+        update_rubber(&child, pane, ui_state, theme);
+
+        if let Some(rubber) = &ui_state.rubber {
+            if rubber.pane == pane.id {
+                child
+                    .painter()
+                    .rect_filled(rubber.rect, 0.0, theme.selection);
+                child
+                    .painter()
+                    .rect_stroke(rubber.rect, 0.0, Stroke::new(1.0, theme.accent));
+            }
+        }
+
+        let border = if active {
+            theme.border
+        } else {
+            theme.border_soft
+        };
+        child
+            .painter()
+            .rect_stroke(rect.shrink(0.5), 0.0, Stroke::new(1.0, border));
+    }
 } // impl ManateeApp
 
-fn draw_trash_bar(
-    ui: &mut Ui,
-    pane: &mut Pane,
-    theme: &Theme,
-    pending: &mut Vec<Action>,
-) {
+fn draw_trash_bar(ui: &mut Ui, pane: &mut Pane, theme: &Theme, pending: &mut Vec<Action>) {
     let width = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 36.0), Sense::hover());
     ui.painter().rect_filled(rect, 0.0, theme.panel);
@@ -288,12 +278,7 @@ fn draw_trash_bar(
     });
 }
 
-fn draw_search_bar(
-    ui: &mut Ui,
-    pane: &mut Pane,
-    theme: &Theme,
-    pending: &mut Vec<Action>,
-) {
+fn draw_search_bar(ui: &mut Ui, pane: &mut Pane, theme: &Theme, pending: &mut Vec<Action>) {
     let Some(search) = &pane.search else { return };
     let width = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 32.0), Sense::hover());
@@ -415,7 +400,11 @@ fn draw_details(
             align,
             label,
             font.clone(),
-            if pane.sort == key { theme.text } else { theme.dim },
+            if pane.sort == key {
+                theme.text
+            } else {
+                theme.dim
+            },
         );
         if pane.sort == key {
             let arrow_x = if key == SortKey::Name {
@@ -468,11 +457,7 @@ fn draw_details(
             return;
         }
 
-        let background = ui.interact(
-            base,
-            ui.id().with(("details-bg", pane.id)),
-            Sense::click(),
-        );
+        let background = ui.interact(base, ui.id().with(("details-bg", pane.id)), Sense::click());
         empty_context_menu(ui, &background, theme, pane, pending);
 
         for row in first..last {
@@ -499,15 +484,9 @@ fn draw_details(
             } else if row % 2 == 1 {
                 ui.painter().rect_filled(row_rect, 0.0, theme.view_alt);
             }
-            if active
-                && pane.cursor_path.as_ref() == Some(&entry.path)
-                && !selected
-            {
-                ui.painter().rect_stroke(
-                    row_rect.shrink(0.5),
-                    0.0,
-                    Stroke::new(1.0, theme.border),
-                );
+            if active && pane.cursor_path.as_ref() == Some(&entry.path) && !selected {
+                ui.painter()
+                    .rect_stroke(row_rect.shrink(0.5), 0.0, Stroke::new(1.0, theme.border));
             }
 
             let icon_rect = Rect::from_center_size(
@@ -704,11 +683,7 @@ fn draw_icons(
             return;
         }
 
-        let background = ui.interact(
-            base,
-            ui.id().with(("icons-bg", pane.id)),
-            Sense::click(),
-        );
+        let background = ui.interact(base, ui.id().with(("icons-bg", pane.id)), Sense::click());
         empty_context_menu(ui, &background, theme, pane, pending);
 
         for row in first_row..last_row {
@@ -746,10 +721,7 @@ fn draw_icons(
                     ui.painter()
                         .rect_filled(inner, Rounding::same(6.0), theme.hover);
                 }
-                if active
-                    && pane.cursor_path.as_ref() == Some(&entry.path)
-                    && !selected
-                {
+                if active && pane.cursor_path.as_ref() == Some(&entry.path) && !selected {
                     ui.painter().rect_stroke(
                         inner,
                         Rounding::same(6.0),
@@ -777,11 +749,8 @@ fn draw_icons(
                         .min(icon_rect.height() / size.y)
                         .min(1.0);
                     let draw = Rect::from_center_size(icon_rect.center(), size * scale);
-                    ui.painter().rect_filled(
-                        icon_rect,
-                        Rounding::same(4.0),
-                        theme.view_alt,
-                    );
+                    ui.painter()
+                        .rect_filled(icon_rect, Rounding::same(4.0), theme.view_alt);
                     ui.painter().image(
                         texture.id(),
                         draw,
@@ -859,12 +828,11 @@ fn draw_icons(
                     }
                 }
 
-                let menu_paths =
-                    if pane.selected.contains(&entry.path) && pane.selected.len() > 1 {
-                        pane.selected_paths()
-                    } else {
-                        vec![entry.path.clone()]
-                    };
+                let menu_paths = if pane.selected.contains(&entry.path) && pane.selected.len() > 1 {
+                    pane.selected_paths()
+                } else {
+                    vec![entry.path.clone()]
+                };
                 let is_trash = pane.is_trash();
                 response.context_menu(|ui| {
                     entry_context_menu(ui, theme, &entry, menu_paths, is_trash, pending);
@@ -927,8 +895,7 @@ fn update_rubber(ui: &Ui, pane: &mut Pane, ui_state: &mut UiState, theme: &Theme
     if let Some(rubber) = &mut ui_state.rubber {
         if rubber.pane == pane.id {
             if let Some(pos) = pointer {
-                rubber.rect = Rect::from_two_pos(rubber.start, pos)
-                    .intersect(pane.content_rect);
+                rubber.rect = Rect::from_two_pos(rubber.start, pos).intersect(pane.content_rect);
             }
             if released {
                 let mut selected = rubber.base.clone();
@@ -951,10 +918,7 @@ fn update_rubber(ui: &Ui, pane: &mut Pane, ui_state: &mut UiState, theme: &Theme
         if let Some(pos) = pointer {
             if pane.content_rect.contains(pos)
                 && pos.x < pane.content_rect.right() - 14.0
-                && !pane
-                    .item_rects
-                    .iter()
-                    .any(|(rect, _)| rect.contains(pos))
+                && !pane.item_rects.iter().any(|(rect, _)| rect.contains(pos))
             {
                 let additive = modifiers.ctrl || modifiers.shift || modifiers.command;
                 let base = if additive {
@@ -1015,8 +979,7 @@ fn draw_link_badge(ui: &Ui, icon_rect: Rect, theme: &Theme) {
         Pos2::new(icon_rect.right() - 3.0, icon_rect.bottom() - 3.0),
         Vec2::splat(11.0),
     );
-    ui.painter()
-        .circle_filled(badge.center(), 5.5, theme.panel);
+    ui.painter().circle_filled(badge.center(), 5.5, theme.panel);
     ui.painter().text(
         badge.center(),
         Align2::CENTER_CENTER,
@@ -1265,7 +1228,9 @@ fn trash_item(entry: &fsu::Entry) -> Option<TrashItem> {
 // ---------------------------------------------------------------------------
 
 pub fn resolve_drag(app: &mut ManateeApp, ctx: &Context) {
-    let Some(drag) = app.ui.drag.clone() else { return };
+    let Some(drag) = app.ui.drag.clone() else {
+        return;
+    };
     if let Some(pos) = ctx.input(|i| i.pointer.interact_pos()) {
         if let Some(state) = &mut app.ui.drag {
             state.pos = pos;
@@ -1286,9 +1251,9 @@ pub fn resolve_drag(app: &mut ManateeApp, ctx: &Context) {
                     .unwrap_or(std::cmp::Ordering::Equal)
             })
             .cloned();
-        let key = hovered.as_ref().map(|target| {
-            format!("{:?}|{:?}|{:?}", target.kind, target.path, target.tab)
-        });
+        let key = hovered
+            .as_ref()
+            .map(|target| format!("{:?}|{:?}|{:?}", target.kind, target.path, target.tab));
         if key != app.ui.hover_key {
             app.ui.hover_key = key;
             app.ui.hover_since = std::time::Instant::now();
@@ -1302,9 +1267,7 @@ pub fn resolve_drag(app: &mut ManateeApp, ctx: &Context) {
                 match target.kind {
                     crate::app::DropKind::Tab => {
                         if let Some(tab_id) = target.tab {
-                            if let Some(index) =
-                                app.tabs.iter().position(|tab| tab.id == tab_id)
-                            {
+                            if let Some(index) = app.tabs.iter().position(|tab| tab.id == tab_id) {
                                 app.active_tab = index;
                                 app.session_dirty = true;
                             }
@@ -1388,7 +1351,10 @@ pub fn resolve_drag(app: &mut ManateeApp, ctx: &Context) {
         app.ui.drag = None;
         return;
     }
-    if sources.iter().all(|source| source.parent() == Some(dest.as_path())) {
+    if sources
+        .iter()
+        .all(|source| source.parent() == Some(dest.as_path()))
+    {
         app.ui.drag = None;
         return;
     }
@@ -1419,10 +1385,7 @@ pub fn paint_drag_ghost(app: &ManateeApp, ctx: &Context) {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| "1 item".to_string())
     } else {
-        format!(
-            "{count} item{}",
-            if count == 1 { "" } else { "s" }
-        )
+        format!("{count} item{}", if count == 1 { "" } else { "s" })
     };
     let font = FontId::new(12.0, FontFamily::Proportional);
     let width = ctx.fonts(|f| {

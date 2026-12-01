@@ -110,7 +110,10 @@ fn run_search(
             found += 1;
         }
         if batch.len() >= 64 {
-            if tx.send(SearchMsg::Results(std::mem::take(&mut batch))).is_err() {
+            if tx
+                .send(SearchMsg::Results(std::mem::take(&mut batch)))
+                .is_err()
+            {
                 return;
             }
         }

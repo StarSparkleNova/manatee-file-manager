@@ -1,8 +1,8 @@
 //! Manatee's visual language: a dark and light palette.
 
 use eframe::egui::{
-    self, Color32, FontData, FontDefinitions, FontFamily, FontId, Margin, Rounding, Shadow,
-    Stroke, TextStyle, Vec2,
+    self, Color32, FontData, FontDefinitions, FontFamily, FontId, Margin, Rounding, Shadow, Stroke,
+    TextStyle, Vec2,
 };
 
 #[derive(Clone, Debug)]
@@ -153,7 +153,11 @@ pub fn system_colors() -> Option<SystemColors> {
 
 fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     let blend = |x: u8, y: u8| (x as f32 * (1.0 - t) + y as f32 * t).round() as u8;
-    Color32::from_rgb(blend(a.r(), b.r()), blend(a.g(), b.g()), blend(a.b(), b.b()))
+    Color32::from_rgb(
+        blend(a.r(), b.r()),
+        blend(a.g(), b.g()),
+        blend(a.b(), b.b()),
+    )
 }
 
 impl Theme {
@@ -170,12 +174,44 @@ impl Theme {
         theme.dark = colors.dark;
         theme.bg = colors.window_bg;
         theme.panel = colors.window_bg;
-        theme.sidebar = mix(colors.window_bg, if colors.dark { Color32::BLACK } else { Color32::WHITE }, 0.05);
-        theme.toolbar = mix(colors.window_bg, if colors.dark { Color32::WHITE } else { Color32::BLACK }, 0.06);
+        theme.sidebar = mix(
+            colors.window_bg,
+            if colors.dark {
+                Color32::BLACK
+            } else {
+                Color32::WHITE
+            },
+            0.05,
+        );
+        theme.toolbar = mix(
+            colors.window_bg,
+            if colors.dark {
+                Color32::WHITE
+            } else {
+                Color32::BLACK
+            },
+            0.06,
+        );
         theme.view = colors.view_bg;
-        theme.view_alt = mix(colors.view_bg, if colors.dark { Color32::WHITE } else { Color32::BLACK }, 0.04);
+        theme.view_alt = mix(
+            colors.view_bg,
+            if colors.dark {
+                Color32::WHITE
+            } else {
+                Color32::BLACK
+            },
+            0.04,
+        );
         theme.border = colors.border;
-        theme.border_soft = mix(colors.window_bg, if colors.dark { Color32::WHITE } else { Color32::BLACK }, 0.08);
+        theme.border_soft = mix(
+            colors.window_bg,
+            if colors.dark {
+                Color32::WHITE
+            } else {
+                Color32::BLACK
+            },
+            0.08,
+        );
         theme.text = colors.text;
         theme.dim = mix(colors.text, colors.window_bg, 0.38);
         theme.faint = mix(colors.text, colors.window_bg, 0.58);
@@ -193,7 +229,11 @@ impl Theme {
         } else {
             accent
         };
-        theme.brand_soft = mix(colors.window_bg, accent, if colors.dark { 0.22 } else { 0.14 });
+        theme.brand_soft = mix(
+            colors.window_bg,
+            accent,
+            if colors.dark { 0.22 } else { 0.14 },
+        );
         theme.selection = Color32::from_rgba_unmultiplied(
             accent.r(),
             accent.g(),
@@ -206,7 +246,11 @@ impl Theme {
             accent.b(),
             if colors.dark { 88 } else { 76 },
         );
-        theme.hover = mix(colors.window_bg, accent, if colors.dark { 0.14 } else { 0.09 });
+        theme.hover = mix(
+            colors.window_bg,
+            accent,
+            if colors.dark { 0.14 } else { 0.09 },
+        );
         theme.tab_active = theme.brand_soft;
         theme.tab_inactive = colors.window_bg;
         theme.on_accent = if luminance(accent) > 0.45 {
@@ -370,10 +414,9 @@ impl Theme {
             TextStyle::Heading,
             FontId::new(16.0, FontFamily::Name("bold".into())),
         );
-        style.text_styles.insert(
-            TextStyle::Body,
-            FontId::new(13.5, FontFamily::Proportional),
-        );
+        style
+            .text_styles
+            .insert(TextStyle::Body, FontId::new(13.5, FontFamily::Proportional));
         style.text_styles.insert(
             TextStyle::Button,
             FontId::new(13.0, FontFamily::Proportional),

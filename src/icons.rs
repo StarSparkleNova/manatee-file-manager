@@ -44,12 +44,16 @@ impl IconCache {
         }
     }
 
-    pub fn icon(&mut self, ctx: &egui::Context, name: &str, size: f32, tint: Option<Color32>) -> Option<TextureHandle> {
+    pub fn icon(
+        &mut self,
+        ctx: &egui::Context,
+        name: &str,
+        size: f32,
+        tint: Option<Color32>,
+    ) -> Option<TextureHandle> {
         let logical = size.max(8.0);
         let px = ((logical * 2.0).round() as u32).clamp(16, 1024);
-        let tint_key = tint.map(|c| c.to_array()).map(|a| {
-            u32::from_le_bytes(a)
-        });
+        let tint_key = tint.map(|c| c.to_array()).map(|a| u32::from_le_bytes(a));
         let key = IconKey {
             name: name.to_string(),
             px,
@@ -95,7 +99,13 @@ impl IconCache {
         Some(texture)
     }
 
-    pub fn file_icon(&mut self, ctx: &egui::Context, entry: &Entry, size: f32, tint: Option<Color32>) -> Option<TextureHandle> {
+    pub fn file_icon(
+        &mut self,
+        ctx: &egui::Context,
+        entry: &Entry,
+        size: f32,
+        tint: Option<Color32>,
+    ) -> Option<TextureHandle> {
         self.icon(ctx, &entry.icon, size, tint)
     }
 
@@ -344,19 +354,14 @@ impl Thumbnails {
             return None;
         }
         self.pending.insert(key.clone());
-        let _ = self.tx.send(ThumbRequest {
-            key,
-            mtime,
-            is_pdf,
-        });
+        let _ = self.tx.send(ThumbRequest { key, mtime, is_pdf });
         let _ = ctx;
         None
     }
 
     #[allow(dead_code)]
     pub fn invalidate(&mut self, path: &Path) {
-        self.failed
-            .retain(|key| key.path != path);
+        self.failed.retain(|key| key.path != path);
     }
 
     pub fn clear(&mut self) {

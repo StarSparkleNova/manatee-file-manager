@@ -26,8 +26,7 @@ impl DesktopApp {
         self.mime_types.iter().any(|candidate| {
             candidate == mime
                 || candidate == "*/*"
-                || (candidate.ends_with("/*")
-                    && mime.starts_with(candidate.trim_end_matches('*')))
+                || (candidate.ends_with("/*") && mime.starts_with(candidate.trim_end_matches('*')))
         })
     }
 }
@@ -151,7 +150,10 @@ pub fn apps_for(path: &Path) -> Vec<DesktopApp> {
 }
 
 pub fn open_default(path: &Path) -> io::Result<()> {
-    let args = [std::ffi::OsString::from("open"), path.as_os_str().to_os_string()];
+    let args = [
+        std::ffi::OsString::from("open"),
+        path.as_os_str().to_os_string(),
+    ];
     if spawn_detached_os("gio", &args).is_ok() {
         return Ok(());
     }

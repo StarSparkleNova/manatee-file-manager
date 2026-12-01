@@ -157,7 +157,8 @@ impl Config {
         self.window[1] = self.window[1].clamp(460.0, 10000.0);
         self.last_tabs.retain(|p| p.is_dir());
         if self.last_tabs.is_empty() {
-            self.last_tabs.push(dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")));
+            self.last_tabs
+                .push(dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")));
         }
         if self.terminal.trim().is_empty() {
             self.terminal = "konsole".to_string();
@@ -169,7 +170,8 @@ impl Config {
             existing.name = name;
         } else {
             self.bookmarks.push(Bookmark { name, path });
-            self.bookmarks.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+            self.bookmarks
+                .sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
         }
     }
 

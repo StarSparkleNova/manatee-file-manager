@@ -14,22 +14,22 @@ use crate::view;
 use crate::widgets::{self, FallbackIcon};
 
 impl ManateeApp {
-pub fn render_overlays(&mut self, ctx: &Context) {
-    view::resolve_drag(self, ctx);
-    view::paint_drag_ghost(self, ctx);
+    pub fn render_overlays(&mut self, ctx: &Context) {
+        view::resolve_drag(self, ctx);
+        view::paint_drag_ghost(self, ctx);
 
-    let theme = self.theme.clone();
-    if self.ui.external_hover {
-        paint_external_drop(self, ctx, &theme);
+        let theme = self.theme.clone();
+        if self.ui.external_hover {
+            paint_external_drop(self, ctx, &theme);
+        }
+        if self.ui.show_ops || self.ops.running() > 0 {
+            operations_panel(self, ctx, &theme);
+        }
+        toasts_panel(self, ctx, &theme);
+        self.ui
+            .toasts
+            .retain(|toast| toast.created.elapsed() < Duration::from_secs(6));
     }
-    if self.ui.show_ops || self.ops.running() > 0 {
-        operations_panel(self, ctx, &theme);
-    }
-    toasts_panel(self, ctx, &theme);
-    self.ui
-        .toasts
-        .retain(|toast| toast.created.elapsed() < Duration::from_secs(6));
-}
 } // impl ManateeApp
 
 fn operations_panel(app: &mut ManateeApp, ctx: &Context, theme: &Theme) {
@@ -88,33 +88,29 @@ fn operations_panel(app: &mut ManateeApp, ctx: &Context, theme: &Theme) {
                         .max_height(230.0)
                         .show(ui, |ui| {
                             for job in &app.ops.jobs {
-                                let Ok(state) = job.shared.lock() else { continue };
+                                let Ok(state) = job.shared.lock() else {
+                                    continue;
+                                };
                                 ui.add_space(4.0);
                                 ui.horizontal(|ui| {
                                     ui.label(
-                                        RichText::new(&state.title)
-                                            .size(11.5)
-                                            .color(theme.text),
+                                        RichText::new(&state.title).size(11.5).color(theme.text),
                                     );
-                                    ui.with_layout(
-                                        Layout::right_to_left(Align::Center),
-                                        |ui| {
-                                            if !state.finished {
-                                                if ui
-                                                    .add(
-                                                        egui::Button::new(
-                                                            RichText::new("Cancel")
-                                                                .size(10.5),
-                                                        )
-                                                        .frame(false),
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        if !state.finished {
+                                            if ui
+                                                .add(
+                                                    egui::Button::new(
+                                                        RichText::new("Cancel").size(10.5),
                                                     )
-                                                    .clicked()
-                                                {
-                                                    state.request_cancel();
-                                                }
+                                                    .frame(false),
+                                                )
+                                                .clicked()
+                                            {
+                                                state.request_cancel();
                                             }
-                                        },
-                                    );
+                                        }
+                                    });
                                 });
                                 let fraction = state.fraction();
                                 let text = if state.total_bytes > 0 {
@@ -189,37 +185,22 @@ fn toasts_panel(app: &mut ManateeApp, ctx: &Context, theme: &Theme) {
                     .show(ui, |ui| {
                         ui.set_max_width(360.0);
                         ui.horizontal(|ui| {
-                            let (bar, _) = ui.allocate_exact_size(
-                                Vec2::new(3.0, 18.0),
-                                egui::Sense::hover(),
-                            );
-                            ui.painter().rect_filled(
-                                bar,
-                                Rounding::same(2.0),
-                                color,
-                            );
+                            let (bar, _) =
+                                ui.allocate_exact_size(Vec2::new(3.0, 18.0), egui::Sense::hover());
+                            ui.painter().rect_filled(bar, Rounding::same(2.0), color);
                             ui.add_space(5.0);
                             let icon_rect = Rect::from_center_size(
                                 Pos2::new(ui.cursor().left() + 7.0, ui.cursor().top() + 9.0),
                                 Vec2::splat(13.0),
                             );
-                            let (_, area) =
-                                ui.allocate_space(Vec2::new(18.0, 18.0));
-                            let centered = Rect::from_center_size(
-                                area.center(),
-                                Vec2::splat(13.0),
-                            );
+                            let (_, area) = ui.allocate_space(Vec2::new(18.0, 18.0));
+                            let centered = Rect::from_center_size(area.center(), Vec2::splat(13.0));
                             let fallback = match toast.kind {
                                 ToastKind::Success => FallbackIcon::Check,
                                 ToastKind::Error => FallbackIcon::Warning,
                                 ToastKind::Info => FallbackIcon::Info,
                             };
-                            widgets::paint_fallback(
-                                ui.painter(),
-                                centered,
-                                fallback,
-                                color,
-                            );
+                            widgets::paint_fallback(ui.painter(), centered, fallback, color);
                             let _ = icon_rect;
                             ui.add(
                                 egui::Label::new(
@@ -244,7 +225,9 @@ fn toasts_panel(app: &mut ManateeApp, ctx: &Context, theme: &Theme) {
 }
 
 fn paint_external_drop(app: &ManateeApp, ctx: &Context, theme: &Theme) {
-    let Some(pane) = app.active_pane() else { return };
+    let Some(pane) = app.active_pane() else {
+        return;
+    };
     if pane.is_trash() {
         return;
     }
@@ -256,11 +239,7 @@ fn paint_external_drop(app: &ManateeApp, ctx: &Context, theme: &Theme) {
         egui::Order::Foreground,
         Id::new("manatee-external-drop"),
     ));
-    painter.rect_filled(
-        rect,
-        0.0,
-        Color32::from_rgba_unmultiplied(61, 174, 233, 26),
-    );
+    painter.rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(61, 174, 233, 26));
     painter.rect_stroke(rect.shrink(2.0), 4.0, Stroke::new(2.0, theme.accent));
     let center = rect.center();
     painter.rect_filled(

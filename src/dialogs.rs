@@ -7,9 +7,7 @@ use eframe::egui::{
     TextEdit, Ui,
 };
 
-use crate::app::{
-    Action, BatchRenameDialog, Dialog, ManateeApp, PropertiesDialog, ToastKind,
-};
+use crate::app::{Action, BatchRenameDialog, Dialog, ManateeApp, PropertiesDialog, ToastKind};
 use crate::desktop;
 use crate::fs as fsu;
 use crate::ops::ArchiveFormat;
@@ -18,29 +16,29 @@ use crate::undo::UndoEntry;
 use crate::widgets::{self, FallbackIcon};
 
 impl ManateeApp {
-pub fn render_dialogs(&mut self, ctx: &Context) {
-    let Some(mut dialog) = self.dialog.take() else {
-        return;
-    };
-    let theme = self.theme.clone();
-    let width = match &dialog {
-        Dialog::Properties(_) => 520.0,
-        Dialog::BatchRename(_) => 580.0,
-        Dialog::OpenWith { .. } => 440.0,
-        Dialog::Shortcuts => 480.0,
-        Dialog::Settings => 440.0,
-        Dialog::Connect { .. } => 420.0,
-        _ => 400.0,
-    };
-    let mut close = false;
-    let frame = egui::Frame::popup(&ctx.style())
-        .inner_margin(Margin::same(16.0))
-        .outer_margin(Margin::same(0.0))
-        .rounding(Rounding::same(10.0))
-        .fill(theme.panel)
-        .stroke(Stroke::new(1.0, theme.border));
+    pub fn render_dialogs(&mut self, ctx: &Context) {
+        let Some(mut dialog) = self.dialog.take() else {
+            return;
+        };
+        let theme = self.theme.clone();
+        let width = match &dialog {
+            Dialog::Properties(_) => 520.0,
+            Dialog::BatchRename(_) => 580.0,
+            Dialog::OpenWith { .. } => 440.0,
+            Dialog::Shortcuts => 480.0,
+            Dialog::Settings => 440.0,
+            Dialog::Connect { .. } => 420.0,
+            _ => 400.0,
+        };
+        let mut close = false;
+        let frame = egui::Frame::popup(&ctx.style())
+            .inner_margin(Margin::same(16.0))
+            .outer_margin(Margin::same(0.0))
+            .rounding(Rounding::same(10.0))
+            .fill(theme.panel)
+            .stroke(Stroke::new(1.0, theme.border));
 
-    let modal = egui::Modal::new(egui::Id::new("manatee-dialog"))
+        let modal = egui::Modal::new(egui::Id::new("manatee-dialog"))
         .frame(frame)
         .backdrop_color(Color32::from_black_alpha(if theme.dark { 120 } else { 70 }))
         .show(ctx, |ui| {
@@ -719,17 +717,19 @@ pub fn render_dialogs(&mut self, ctx: &Context) {
             }
         });
 
-    if modal.backdrop_response.clicked() && !matches!(dialog, Dialog::Conflict { .. }) {
-        // Clicking outside dismisses lightweight dialogs; destructive ones stay.
-        close = true;
+        if modal.backdrop_response.clicked() && !matches!(dialog, Dialog::Conflict { .. }) {
+            // Clicking outside dismisses lightweight dialogs; destructive ones stay.
+            close = true;
+        }
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape))
+            && !matches!(dialog, Dialog::Conflict { .. })
+        {
+            close = true;
+        }
+        if !close {
+            self.dialog = Some(dialog);
+        }
     }
-    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !matches!(dialog, Dialog::Conflict { .. }) {
-        close = true;
-    }
-    if !close {
-        self.dialog = Some(dialog);
-    }
-}
 } // impl ManateeApp
 
 fn close_footer(ui: &mut Ui, theme: &Theme) -> bool {
@@ -741,13 +741,9 @@ fn close_footer(ui: &mut Ui, theme: &Theme) -> bool {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui
                 .add(
-                    egui::Button::new(
-                        RichText::new("Close")
-                            .size(12.0)
-                            .color(theme.on_accent),
-                    )
-                    .fill(theme.accent)
-                    .rounding(Rounding::same(5.0)),
+                    egui::Button::new(RichText::new("Close").size(12.0).color(theme.on_accent))
+                        .fill(theme.accent)
+                        .rounding(Rounding::same(5.0)),
                 )
                 .clicked()
             {
@@ -766,13 +762,14 @@ fn footer(ui: &mut Ui, theme: &Theme, ok_label: &str, destructive: bool) -> (boo
     let mut cancel = false;
     ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let button = egui::Button::new(
-                RichText::new(ok_label)
-                    .size(12.0)
-                    .color(if destructive { Color32::WHITE } else { theme.on_accent }),
-            )
-            .fill(if destructive { theme.red } else { theme.accent })
-            .rounding(Rounding::same(5.0));
+            let button =
+                egui::Button::new(RichText::new(ok_label).size(12.0).color(if destructive {
+                    Color32::WHITE
+                } else {
+                    theme.on_accent
+                }))
+                .fill(if destructive { theme.red } else { theme.accent })
+                .rounding(Rounding::same(5.0));
             if ui.add(button).clicked() {
                 ok = true;
             }
@@ -845,12 +842,7 @@ fn create_entry(parent: &PathBuf, name: &mut String, folder: bool) -> Result<Pat
     Ok(target)
 }
 
-fn settings_ui(
-    ui: &mut Ui,
-    theme: &Theme,
-    config: &mut crate::config::Config,
-    dirty: &mut bool,
-) {
+fn settings_ui(ui: &mut Ui, theme: &Theme, config: &mut crate::config::Config, dirty: &mut bool) {
     widgets::section_label(ui, "Appearance", theme.faint);
     let mut dark = config.dark;
     if ui.checkbox(&mut dark, "Dark theme").changed() {
@@ -858,7 +850,10 @@ fn settings_ui(
         *dirty = true;
     }
     if ui
-        .checkbox(&mut config.show_thumbnails, "Show thumbnails for images and PDFs")
+        .checkbox(
+            &mut config.show_thumbnails,
+            "Show thumbnails for images and PDFs",
+        )
         .changed()
     {
         *dirty = true;
@@ -871,7 +866,10 @@ fn settings_ui(
     }
     widgets::section_label(ui, "Behaviour", theme.faint);
     if ui
-        .checkbox(&mut config.confirm_delete, "Ask before moving items to the Trash")
+        .checkbox(
+            &mut config.confirm_delete,
+            "Ask before moving items to the Trash",
+        )
         .changed()
     {
         *dirty = true;
@@ -889,7 +887,10 @@ fn settings_ui(
         *dirty = true;
     }
     if ui
-        .checkbox(&mut config.show_recent, "Show recently visited folders in the sidebar")
+        .checkbox(
+            &mut config.show_recent,
+            "Show recently visited folders in the sidebar",
+        )
         .changed()
     {
         *dirty = true;
@@ -960,11 +961,7 @@ fn shortcuts_ui(ui: &mut Ui, theme: &Theme) {
                                 .color(theme.accent),
                         ),
                     );
-                    ui.label(
-                        RichText::new(description)
-                            .size(11.5)
-                            .color(theme.dim),
-                    );
+                    ui.label(RichText::new(description).size(11.5).color(theme.dim));
                 });
             }
         });
@@ -1014,12 +1011,7 @@ fn properties_ui(
                     theme.dim,
                 ),
             },
-            None => widgets::paint_fallback(
-                ui.painter(),
-                centered,
-                FallbackIcon::File,
-                theme.dim,
-            ),
+            None => widgets::paint_fallback(ui.painter(), centered, FallbackIcon::File, theme.dim),
         }
         let _ = icon_rect;
         ui.vertical(|ui| {
@@ -1074,13 +1066,16 @@ fn properties_ui(
                         "Contents",
                         &meta
                             .item_count
-                            .map(|n| {
-                                format!("{n} item{}", if n == 1 { "" } else { "s" })
-                            })
+                            .map(|n| format!("{n} item{}", if n == 1 { "" } else { "s" }))
                             .unwrap_or_else(|| "—".to_string()),
                     );
                 }
-                prop_line(ui, theme, "Type", if meta.is_dir { "Folder" } else { "File" });
+                prop_line(
+                    ui,
+                    theme,
+                    "Type",
+                    if meta.is_dir { "Folder" } else { "File" },
+                );
                 if let Some(modified) = meta.modified {
                     prop_line(ui, theme, "Modified", &fsu::format_datetime_full(modified));
                 }
@@ -1125,11 +1120,7 @@ fn properties_ui(
                 }
             }
             if let Some(result) = result {
-                ui.label(
-                    RichText::new(result)
-                        .size(11.5)
-                        .color(theme.accent),
-                );
+                ui.label(RichText::new(result).size(11.5).color(theme.accent));
             } else if ui.button("Calculate Folder Size").clicked() {
                 props.dir_size_job = Some(ops.dir_size(path.clone()));
             }
@@ -1201,12 +1192,14 @@ fn properties_ui(
             }
         }
         ui.label(
-            RichText::new(fsu::permissions_string(&std::fs::metadata(&props.paths[0]).unwrap_or_else(|_| {
+            RichText::new(fsu::permissions_string(
+                &std::fs::metadata(&props.paths[0]).unwrap_or_else(|_| {
                     std::fs::metadata("/").unwrap_or_else(|_| std::fs::metadata(".").unwrap())
-                })))
-                .monospace()
-                .size(11.0)
-                .color(theme.dim),
+                }),
+            ))
+            .monospace()
+            .size(11.0)
+            .color(theme.dim),
         );
         if props.mode_changed && ui.button("Apply").clicked() {
             let mut errors = Vec::new();
@@ -1227,7 +1220,10 @@ fn properties_ui(
         ui.add_space(4.0);
         let mut changed = false;
         if ui
-            .checkbox(&mut props.executable, "Executable (allow running as a program)")
+            .checkbox(
+                &mut props.executable,
+                "Executable (allow running as a program)",
+            )
             .changed()
         {
             changed = true;
@@ -1269,14 +1265,7 @@ fn prop_line(ui: &mut Ui, theme: &Theme, label: &str, value: &str) {
             [92.0, 19.0],
             egui::Label::new(RichText::new(label).size(11.0).color(theme.faint)),
         );
-        ui.add(
-            egui::Label::new(
-                RichText::new(value)
-                    .size(11.5)
-                    .color(theme.text),
-            )
-            .wrap(),
-        );
+        ui.add(egui::Label::new(RichText::new(value).size(11.5).color(theme.text)).wrap());
     });
 }
 
@@ -1329,11 +1318,7 @@ fn batch_preview(batch: &BatchRenameDialog) -> Vec<(PathBuf, PathBuf)> {
     pairs
 }
 
-fn batch_rename_ui(
-    ui: &mut Ui,
-    theme: &Theme,
-    batch: &mut BatchRenameDialog,
-) -> BatchOutcome {
+fn batch_rename_ui(ui: &mut Ui, theme: &Theme, batch: &mut BatchRenameDialog) -> BatchOutcome {
     ui.horizontal(|ui| {
         ui.add_sized(
             [78.0, 22.0],
@@ -1429,12 +1414,8 @@ fn batch_rename_ui(
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui
                 .add(
-                    egui::Button::new(
-                        RichText::new("Rename")
-                            .size(12.0)
-                            .color(theme.on_accent),
-                    )
-                    .fill(theme.accent),
+                    egui::Button::new(RichText::new("Rename").size(12.0).color(theme.on_accent))
+                        .fill(theme.accent),
                 )
                 .clicked()
             {
@@ -1457,8 +1438,7 @@ fn apply_batch(
             return Err("Names cannot contain “/”".to_string());
         }
     }
-    let sources: std::collections::HashSet<&PathBuf> =
-        pairs.iter().map(|(old, _)| old).collect();
+    let sources: std::collections::HashSet<&PathBuf> = pairs.iter().map(|(old, _)| old).collect();
     let mut targets = std::collections::HashSet::new();
     for (old, new) in pairs {
         if old == new {
@@ -1487,10 +1467,7 @@ fn apply_batch(
             temps.push(None);
             continue;
         }
-        let temp = old.with_file_name(format!(
-            ".manatee-rename-{}-{index}",
-            std::process::id()
-        ));
+        let temp = old.with_file_name(format!(".manatee-rename-{}-{index}", std::process::id()));
         std::fs::rename(old, &temp).map_err(|err| {
             format!(
                 "Could not rename {}: {err}",
