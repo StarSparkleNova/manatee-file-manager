@@ -66,7 +66,7 @@ pub fn render_tab_bar(&mut self, ctx: &Context) {
                 let reserved = 150.0;
                 let scroll_w = (ui.available_width() - reserved).max(120.0);
                 let scroll = egui::ScrollArea::horizontal()
-                    .auto_shrink([false, false])
+                    .auto_shrink([true, false])
                     .max_width(scroll_w)
                     .max_height(30.0)
                     .show(ui, |ui| {
