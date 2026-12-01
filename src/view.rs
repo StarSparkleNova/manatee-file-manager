@@ -106,6 +106,24 @@ fn render_pane(
     let pending = &mut self.pending;
     let ui_state = &mut self.ui;
     let icons = &mut self.icons;
+    // Auto-scroll while dragging near the top or bottom edge.
+    let mut scroll_delta = 0.0;
+    if ui_state.drag.is_some() {
+        if let Some(pos) = ui.input(|i| i.pointer.interact_pos()) {
+            let zone = 56.0;
+            if pos.y > rect.bottom() - zone {
+                let t = ((pos.y - (rect.bottom() - zone)) / zone).clamp(0.0, 1.0);
+                scroll_delta = 14.0 * t;
+            } else if pos.y < rect.top() + zone {
+                let t = (((rect.top() + zone) - pos.y) / zone).clamp(0.0, 1.0);
+                scroll_delta = -14.0 * t;
+            }
+        }
+        if scroll_delta != 0.0 {
+            ui.ctx().request_repaint();
+        }
+    }
+
     let pane = &mut self.tabs[tab_index].panes[pane_index];
     pane.item_rects.clear();
 
@@ -160,6 +178,7 @@ fn render_pane(
                 active,
                 pending,
                 ui_state,
+                scroll_delta,
             ),
             ViewMode::Icons => draw_icons(
                 &mut child,
@@ -171,6 +190,7 @@ fn render_pane(
                 active,
                 pending,
                 ui_state,
+                scroll_delta,
             ),
         }
     }
@@ -334,6 +354,7 @@ fn draw_details(
     active: bool,
     pending: &mut Vec<Action>,
     ui_state: &mut UiState,
+    scroll_delta: f32,
 ) {
     let width = ui.available_width();
     let row_h = theme.row_height();
@@ -416,13 +437,15 @@ fn draw_details(
 
     let visible = pane.visible_indices(show_hidden);
     let total = visible.len() as f32 * row_h;
-    let scroll_top = std::mem::take(&mut pane.scroll_top);
-    let mut scroll = egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .id_salt(("details-scroll", pane.id));
-    if scroll_top {
-        scroll = scroll.vertical_scroll_offset(0.0);
+    if pane.scroll_top {
+        pane.scroll_top = false;
+        pane.scroll_offset = 0.0;
     }
+    pane.scroll_offset += scroll_delta;
+    let scroll = egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .id_salt(("details-scroll", pane.id))
+        .vertical_scroll_offset(pane.scroll_offset);
 
     let output = scroll.show_viewport(ui, |ui, viewport| {
         let width = ui.available_width();
@@ -622,6 +645,7 @@ fn draw_details(
     });
 
     pane.content_rect = output.inner_rect;
+    pane.scroll_offset = output.state.offset.y;
     let _ = output;
 }
 
@@ -635,6 +659,7 @@ fn draw_icons(
     active: bool,
     pending: &mut Vec<Action>,
     ui_state: &mut UiState,
+    scroll_delta: f32,
 ) {
     let width = ui.available_width().max(80.0);
     let icon_size = pane.icon_size.clamp(24.0, 128.0);
@@ -649,13 +674,15 @@ fn draw_icons(
     let visible = pane.visible_indices(show_hidden);
     let rows = (visible.len() + columns - 1) / columns.max(1);
     let total = rows as f32 * cell_h;
-    let scroll_top = std::mem::take(&mut pane.scroll_top);
-    let mut scroll = egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .id_salt(("icons-scroll", pane.id));
-    if scroll_top {
-        scroll = scroll.vertical_scroll_offset(0.0);
+    if pane.scroll_top {
+        pane.scroll_top = false;
+        pane.scroll_offset = 0.0;
     }
+    pane.scroll_offset += scroll_delta;
+    let scroll = egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .id_salt(("icons-scroll", pane.id))
+        .vertical_scroll_offset(pane.scroll_offset);
 
     let output = scroll.show_viewport(ui, |ui, viewport| {
         ui.set_height(total.max(ui.available_height()));
@@ -855,6 +882,7 @@ fn draw_icons(
     });
 
     pane.content_rect = output.inner_rect;
+    pane.scroll_offset = output.state.offset.y;
 }
 
 fn handle_click(ui: &Ui, pane: &mut Pane, entry: &fsu::Entry, visible: &[usize]) {
