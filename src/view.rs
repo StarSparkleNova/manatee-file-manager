@@ -702,8 +702,7 @@ fn draw_icons(
             };
             draw_empty(ui, base, theme, text);
             // Same as above: keep the empty area interactive.
-            let background =
-                ui.interact(base, ui.id().with(("icons-bg", pane.id)), Sense::click());
+            let background = ui.interact(base, ui.id().with(("icons-bg", pane.id)), Sense::click());
             empty_context_menu(ui, &background, theme, pane, pending);
             if background.clicked() {
                 pane.clear_selection();
